@@ -125,20 +125,20 @@ function draw(){
 }
 function load(){map=newMap();pos=[...map.start];draw()}
 function move(d){
-  if(!running) start();
+  if(!running) start(true);
   const [dx,dy]={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[d], n=[pos[0]+dx,pos[1]+dy];
   if(n[0]<0||n[0]>=W||n[1]<0||n[1]>=H||map.walls.has(n+'')){$('msg').textContent='Blocked.';return}
   $('msg').textContent=''; pos=n; draw();
   if(n+''===map.pad+''){score++;$('score').textContent=score;$('msg').textContent='Delivered! New map.';load()}
 }
-function start(){
-  score=0;left=60;running=true;$('score').textContent=0;$('time').textContent=60;$('msg').textContent='';load();
+function start(keepMap){
+  score=0;left=60;running=true;$('score').textContent=0;$('time').textContent=60;$('msg').textContent='';if(keepMap!==true)load();
   $('start').textContent='Restart';clearInterval(timer);
   timer=setInterval(()=>{left--;$('time').textContent=left;if(left<=0){clearInterval(timer);running=false;
     const best=Math.max(score,store.get('best'));store.set('best',best);$('best').textContent=best;
     $('msg').textContent=`Time! ${score} deliver${score===1?'y':'ies'}.`+(score&&score===best?' New best.':'')}},1000);
 }
-$('start').onclick=start;
+$('start').onclick=()=>start();
 document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>move(b.dataset.d));
 addEventListener('keydown',e=>{const d={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',s:'down',a:'left',d:'right'}[e.key];
   if(d){e.preventDefault();move(d)}});
