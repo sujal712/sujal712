@@ -1,5 +1,3 @@
-Fonts from Google Fonts, all under the SIL Open Font License 1.1:
-- Space Mono (Colophon Foundry)
-- Jersey 10 (Sarah Cadigan-Fried)
-- Caveat (Impallari Type)
+Fonts from Google Fonts, SIL Open Font License 1.1:
+- B612 and B612 Mono (Airbus, Intactile Design, Ecole Nationale de l'Aviation Civile)
 Embedded as base64 in the generated SVGs.

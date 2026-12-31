@@ -1,19 +1,20 @@
-"""Render the profile's SVG panels in an engineering-notebook style.
+"""Render the profile's SVG panels as glass-cockpit avionics displays.
 
-Paper + graph grid, 2px ink borders, hard offset shadows, flat sticker colours,
-Jersey 10 pixel headings, Space Mono body, Caveat handwritten notes.
-Fonts are embedded as base64 so they render inside GitHub's <img> sandbox.
+Colour logic follows avionics convention: green = active/normal, cyan = selected/labels,
+magenta = flight path, amber = caution, white = data. Font: B612 / B612 Mono (Airbus cockpit font, OFL),
+embedded as base64 so it renders inside GitHub's <img> sandbox.
 
-Outputs (repo root): header.svg, neofetch.svg, hangar.svg, telemetry.svg, footer.svg
+Outputs (repo root): pfd.svg, mcdu.svg, strips.svg, eicas.svg, footer.svg
 Run by .github/workflows/render.yml every 6 h. Needs GITHUB_TOKEN for live stats.
 Edit facts HERE, never in the generated SVGs.
 """
 import base64
+import collections
 import datetime as dt
 import json
+import math
 import os
 import pathlib
-import textwrap
 import urllib.parse
 import urllib.request
 from xml.sax.saxutils import escape as esc
@@ -22,20 +23,17 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 USER = os.environ.get("GH_USER", "sujal712")
 TOKEN = os.environ.get("GITHUB_TOKEN", "")
 
-C = dict(paper="#f7f7f5", rule="#e9eae9", ink="#171512", yellow="#f3c545", blue="#2850d2",
-         pink="#ff5a92", green="#1fb573", mint="#a9dcc5", orange="#e8633a", red="#ef4b45",
-         muted="#55524d", white="#ffffff")
-
-FONTS = {"mono": ("Space Mono", "SpaceMono-Regular.woff2", 400),
-         "monob": ("Space Mono", "SpaceMono-Bold.woff2", 700),
-         "pixel": ("Jersey 10", "Jersey10.woff2", 400),
-         "hand": ("Caveat", "Caveat-SemiBold.woff2", 600)}
-MONO = "'Space Mono',ui-monospace,Consolas,monospace"
-PIXEL = "'Jersey 10','Space Mono',monospace"
-HAND = "Caveat,'Comic Sans MS',cursive"
+C = dict(bg="#05080f", panel="#0b1120", bezel="#222a3a", bezel2="#353f54", line="#2b3550",
+         white="#eef2f7", dim="#7d8aa5", cyan="#29d8ff", green="#36e27a", magenta="#ff4fd8",
+         amber="#ffb020", red="#ff4545", sky="#1d63c4", ground="#7a4b22")
+FONTS = {"mono": ("B612 Mono", "B612-Mono-400.woff2", 400), "monob": ("B612 Mono", "B612-Mono-700.woff2", 700),
+         "sans": ("B612", "B612-400.woff2", 400), "sansb": ("B612", "B612-700.woff2", 700)}
+MONO = "'B612 Mono',Consolas,monospace"
+SANS = "B612,'Segoe UI',sans-serif"
+CW = 0.62  # B612 Mono advance per em
 
 
-# ---------------------------------------------------------------- data
+# ---------------------------------------------------------------- live data
 def api(url, body=None):
     req = urllib.request.Request(url, data=json.dumps(body).encode() if body else None,
                                  headers={"Authorization": f"bearer {TOKEN}", "User-Agent": "profile-render",
@@ -44,27 +42,24 @@ def api(url, body=None):
         return json.load(r)
 
 
-def search_count(q):
-    return api("https://api.github.com/search/issues?per_page=1&q=" + urllib.parse.quote(q))["total_count"]
+def search(q, n=100):
+    return api(f"https://api.github.com/search/issues?per_page={n}&q=" + urllib.parse.quote(q))
 
 
 def stats():
     q = """query($u:String!){ user(login:$u){ createdAt
-      repositories(ownerAffiliations:OWNER){ totalCount }
-      forks: repositories(ownerAffiliations:OWNER, isFork:true){ totalCount }
       repositoriesContributedTo(contributionTypes:[COMMIT,PULL_REQUEST]){ totalCount }
       contributionsCollection{ totalCommitContributions restrictedContributionsCount } } }"""
     u = api("https://api.github.com/graphql", {"query": q, "variables": {"u": USER}})["data"]["user"]
     created = dt.datetime.fromisoformat(u["createdAt"].replace("Z", "+00:00"))
     years, days = divmod((dt.datetime.now(dt.timezone.utc) - created).days, 365)
     cc = u["contributionsCollection"]
-    return {"uptime": f"{years}y {days}d" if years else f"{days}d",
-            "repos": u["repositories"]["totalCount"], "forks": u["forks"]["totalCount"],
-            "contrib": u["repositoriesContributedTo"]["totalCount"],
+    merged = search(f"author:{USER} is:pr is:merged")
+    by_repo = collections.Counter(i["repository_url"].split("/repos/")[1].lower() for i in merged["items"])
+    return {"uptime": f"{years}Y {days:03d}D", "contrib": u["repositoriesContributedTo"]["totalCount"],
             "commits": cc["totalCommitContributions"] + cc["restrictedContributionsCount"],
-            "merged": search_count(f"author:{USER} is:pr is:merged"),
-            "open": search_count(f"author:{USER} is:pr is:open"),
-            "synced": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")}
+            "merged": merged["total_count"], "open": search(f"author:{USER} is:pr is:open", 1)["total_count"],
+            "by_repo": dict(by_repo), "synced": dt.datetime.now(dt.timezone.utc).strftime("%d%H%MZ %b %Y").upper()}
 
 
 # ---------------------------------------------------------------- svg helpers
@@ -73,301 +68,306 @@ def font_css(*keys):
     for k in keys:
         fam, fn, w = FONTS[k]
         b64 = base64.b64encode((ROOT / "fonts" / fn).read_bytes()).decode()
-        out.append(f"@font-face{{font-family:'{fam}';font-weight:{w};"
-                   f"src:url(data:font/woff2;base64,{b64}) format('woff2')}}")
+        out.append(f"@font-face{{font-family:'{fam}';font-weight:{w};src:url(data:font/woff2;base64,{b64}) format('woff2')}}")
     return "".join(out)
 
 
-def doc(w, h, body, fonts=("mono", "monob", "pixel", "hand"), extra_css="", title=""):
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" '
-            f'role="img" aria-label="{esc(title)}"><title>{esc(title)}</title>'
-            f'<style>{font_css(*fonts)}{extra_css}</style>'
-            '<defs>'
-            f'<pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">'
-            f'<path d="M40 0H0V40" fill="none" stroke="{C["rule"]}" stroke-width="1.2"/></pattern>'
-            f'<pattern id="haz" width="26" height="26" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">'
-            f'<rect width="26" height="26" fill="{C["yellow"]}"/><rect width="12" height="26" fill="{C["ink"]}"/></pattern>'
-            '</defs>' + body + '</svg>')
+def doc(w, h, body, fonts=("mono", "monob", "sansb"), css="", title=""):
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img" '
+            f'aria-label="{esc(title)}"><title>{esc(title)}</title><style>{font_css(*fonts)}'
+            f'.blink{{animation:bl 1.2s steps(1) infinite}}@keyframes bl{{50%{{opacity:0}}}}{css}</style>'
+            f'<defs><linearGradient id="bz" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{C["bezel2"]}"/>'
+            f'<stop offset="1" stop-color="{C["bezel"]}"/></linearGradient>'
+            f'<pattern id="scan" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="1" fill="#fff" opacity=".025"/></pattern>'
+            f'</defs>{body}</svg>')
 
 
-def paper(w, h, r=18):
-    return (f'<rect x="1" y="1" width="{w-2}" height="{h-2}" rx="{r}" fill="{C["paper"]}"/>'
-            f'<rect x="1" y="1" width="{w-2}" height="{h-2}" rx="{r}" fill="url(#grid)" '
-            f'stroke="{C["ink"]}" stroke-width="2"/>')
+def t(x, y, s, size=14, fill=C["white"], fam=MONO, w=400, anchor="start", extra=""):
+    return (f'<text x="{x}" y="{y}" font-family="{fam}" font-size="{size}" font-weight="{w}" fill="{fill}" '
+            f'text-anchor="{anchor}" {extra}>{esc(str(s))}</text>')
 
 
-def box(x, y, w, h, fill, r=10, shadow=5, sw=2):
-    s = f'<rect x="{x+shadow}" y="{y+shadow}" width="{w}" height="{h}" rx="{r}" fill="{C["ink"]}"/>' if shadow else ""
-    return s + f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{r}" fill="{fill}" stroke="{C["ink"]}" stroke-width="{sw}"/>'
+def bezel(w, h, label=""):
+    """Instrument housing: bezel frame, four screws, dark glass."""
+    b = [f'<rect x="1" y="1" width="{w-2}" height="{h-2}" rx="16" fill="url(#bz)" stroke="#000" stroke-width="2"/>',
+         f'<rect x="14" y="14" width="{w-28}" height="{h-28}" rx="8" fill="{C["bg"]}" stroke="#000" stroke-width="2"/>']
+    for sx, sy in ((7, 7), (w - 7, 7), (7, h - 7), (w - 7, h - 7)):
+        b.append(f'<circle cx="{sx}" cy="{sy}" r="3.2" fill="#121722" stroke="#4a556d"/>'
+                 f'<path d="M{sx-2} {sy-2}L{sx+2} {sy+2}" stroke="#4a556d" stroke-width="1"/>')
+    if label:
+        lw = len(label) * (10 * CW + 1) + 18
+        b.append(f'<rect x="{w/2-lw/2}" y="{h-13}" width="{lw}" height="12" fill="{C["bezel"]}"/>')
+        b.append(t(w / 2, h - 3.5, label, 10, C["dim"], MONO, 700, "middle", 'letter-spacing="1"'))
+    return "".join(b)
 
 
-def text(x, y, s, size=14, fam=MONO, fill=C["ink"], weight=400, anchor="start", extra=""):
-    return (f'<text x="{x}" y="{y}" font-family="{fam}" font-size="{size}" font-weight="{weight}" '
-            f'fill="{fill}" text-anchor="{anchor}" {extra}>{esc(str(s))}</text>')
-
-
-def chip(x, y, label, fill, tfill=C["ink"], size=13, shadow=3):
-    w = int(len(label) * size * 0.62 + 22)
-    return box(x, y, w, size + 16, fill, r=7, shadow=shadow) + \
-        text(x + w / 2, y + size + 6, label, size, MONO, tfill, 700, "middle"), w
+def glass(w, h):
+    return f'<rect x="14" y="14" width="{w-28}" height="{h-28}" rx="8" fill="url(#scan)"/>'
 
 
 def write(name, svg):
     (ROOT / name).write_text(svg, encoding="utf-8", newline="\n")
 
 
-# ---------------------------------------------------------------- header
-def header():
-    W, H = 1000, 380
-    b = [paper(W, H)]
-    b.append(text(56, 84, "Hi, my name is", 18, MONO, C["muted"]))
-    b.append(f'<rect x="48" y="104" width="548" height="64" fill="{C["yellow"]}" transform="rotate(-1.2 320 136)"/>')
-    b.append(text(56, 162, "SUJAL DHARNE", 98, PIXEL, C["ink"], extra='letter-spacing="2"'))
-    b.append(text(58, 206, "Aerospace + Mechanical Eng  //  Robotics minor  //  UB '29", 16, MONO, C["ink"]))
-    x = 58
-    for label, fill, t in (("DRONES", C["yellow"], C["ink"]), ("ROVERS", C["blue"], C["white"]),
-                           ("ROBOT ARMS", C["pink"], C["ink"]), ("OPEN SOURCE", C["green"], C["ink"])):
-        s, w = chip(x, 234, label, fill, t, 14, 4)
-        b.append(s)
-        x += w + 16
-    b.append(text(70, 316, "builds things that fly. mostly.", 30, HAND, C["blue"],
-                  extra='transform="rotate(-3 70 316)"'))
-    b.append(f'<path d="M392 300 q26 -12 46 -2" fill="none" stroke="{C["blue"]}" stroke-width="2.5" '
-             f'stroke-linecap="round" marker-end="url(#arr)"/>')
-    b.append(f'<defs><marker id="arr" markerWidth="10" markerHeight="10" refX="6" refY="5" orient="auto">'
-             f'<path d="M0 0L8 5L0 10" fill="none" stroke="{C["blue"]}" stroke-width="2"/></marker></defs>')
-
-    # ---- two-link arm with a commanded-angle readout
-    bx, by, L1, L2 = 800, 300, 118, 98
-    poses = [(-62, 78), (-112, 42), (-138, 96), (-80, 18)]       # (theta1, theta2) degrees, SVG frame
-    # build values: P0 @0, P1 @1, P1 @2, P2 @3, P2 @4, P3 @5, P3 @6, P0 @7, P0 @8  (seconds of 8)
-    path = [poses[0], poses[1], poses[1], poses[2], poses[2], poses[3], poses[3], poses[0], poses[0]]
-    kts = ";".join(f"{i/8:.3f}" for i in range(9))
-    spl = ";".join(["0.45 0 0.25 1"] * 8)
-    v1 = ";".join(f"{p[0]} 0 0" for p in path)
-    v2 = ";".join(f"{p[1]} 0 0" for p in path)
-    anim = lambda v: (f'<animateTransform attributeName="transform" type="rotate" dur="8s" repeatCount="indefinite" '
-                      f'values="{v}" keyTimes="{kts}" calcMode="spline" keySplines="{spl}"/>')
-    link = lambda L, fill: (f'<rect x="-14" y="-14" width="{L+28}" height="28" rx="14" fill="{fill}" '
-                            f'stroke="{C["ink"]}" stroke-width="2.5"/>'
-                            f'<line x1="10" y1="0" x2="{L-10}" y2="0" stroke="{C["ink"]}" stroke-width="2" '
-                            f'stroke-dasharray="4 5"/>')
-    joint = lambda r=11: (f'<circle r="{r}" fill="{C["white"]}" stroke="{C["ink"]}" stroke-width="2.5"/>'
-                          f'<circle r="3" fill="{C["ink"]}"/>')
-    grip = (f'<g transform="translate({L2},0)"><path d="M0 -16 H18 M0 16 H18 M0 -16 V16" fill="none" '
-            f'stroke="{C["ink"]}" stroke-width="4" stroke-linecap="round"/>'
-            f'<circle cx="26" cy="0" r="4" fill="{C["pink"]}" stroke="{C["ink"]}" stroke-width="2"/></g>')
-    b.append(f'<circle cx="{bx}" cy="{by}" r="{L1+L2+18}" fill="none" stroke="{C["muted"]}" '
-             f'stroke-width="1.2" stroke-dasharray="3 7" opacity=".55"/>')
-    b.append(f'<g transform="translate({bx},{by})"><g>{anim(v1)}{link(L1, C["yellow"])}'
-             f'<g transform="translate({L1},0)"><g>{anim(v2)}{link(L2, C["mint"])}{grip}{joint(10)}</g></g>'
-             f'{joint(13)}</g></g>')
-    b.append(f'<path d="M{bx-46} {by+40} L{bx-30} {by+8} H{bx+30} L{bx+46} {by+40} Z" fill="url(#haz)" '
-             f'stroke="{C["ink"]}" stroke-width="2.5"/>')
-    b.append(f'<rect x="{bx-62}" y="{by+40}" width="124" height="10" fill="{C["ink"]}"/>')
-    # readout
-    rx, ry = 474, 288
-    b.append(box(rx, ry, 220, 58, C["ink"], r=8, shadow=0))
-    b.append(text(rx + 12, ry + 20, "CMD  // 2-LINK IK", 11, MONO, C["mint"], 700))
-    for k in range(4):
-        t1, t2 = poses[(k + 1) % 4]
-        vis = ";".join("1" if i == k else "0" for i in range(4)) + ";" + ("1" if k == 0 else "0")
-        b.append(f'<g opacity="{1 if k == 0 else 0}"><animate attributeName="opacity" dur="8s" '
-                 f'repeatCount="indefinite" calcMode="discrete" values="{vis}" keyTimes="0;0.25;0.5;0.75;1"/>'
-                 + text(rx + 12, ry + 44, f"θ1 {-t1:6.1f}°  θ2 {-t2:6.1f}°", 15, MONO, C["yellow"], 700,
-                        extra='xml:space="preserve"') + '</g>')
-    # hazard strip
-    b.append(f'<clipPath id="cl"><rect x="1" y="1" width="{W-2}" height="{H-2}" rx="18"/></clipPath>'
-             f'<rect x="0" y="{H-20}" width="{W}" height="20" fill="url(#haz)" clip-path="url(#cl)"/>'
-             f'<line x1="0" y1="{H-20}" x2="{W}" y2="{H-20}" stroke="{C["ink"]}" stroke-width="2"/>'
-             f'<rect x="1" y="1" width="{W-2}" height="{H-2}" rx="18" fill="none" stroke="{C["ink"]}" stroke-width="2"/>')
-    write("header.svg", doc(W, H, "".join(b), title="Sujal Dharne: Aerospace + Mechanical Engineering, robotics"))
+def boxed(x, y, s, size, col, pad=7):
+    w = len(s) * size * CW + pad * 2
+    return (f'<rect x="{x}" y="{y-size-3}" width="{w:.0f}" height="{size+10}" fill="none" stroke="{C["white"]}" stroke-width="1.6"/>'
+            + t(x + pad, y + 1, s, size, col, MONO, 700)), w
 
 
-# ---------------------------------------------------------------- neofetch
-ART = r"""
-       .-~~~-.                .-~~~-.
-     /    |    \            /    |    \
-    | ----+---- |          | ----+---- |
-     \    |    /            \    |    /
-       '-._.-'\              /'-._.-'
-               \  .------.  /
-                \ | [##] | /
-                 \| o  o |/
-                  | PX4  |
-                 /| ==== |\
-                / '------' \
-       .-~~~-. /    |  |    \ .-~~~-.
-     /    |    \   _|__|_   /    |    \
-    | ----+---- | [_GNSS_] | ----+---- |
-     \    |    /            \    |    /
-       '-._.-'                '-._.-'
-""".strip("\n").split("\n")
+# ---------------------------------------------------------------- PFD header
+def pfd(s):
+    W, H = 1000, 420
+    b = [bezel(W, H, "PFD 1")]
+    x = 42
+    b.append(t(x, 62, "CALLSIGN", 13, C["cyan"], MONO, 700, extra='letter-spacing="2"'))
+    b.append(t(x, 118, "SUJAL DHARNE", 54, C["white"], SANS, 700))
+    b.append(t(x, 146, f"REG SD-712   ·   UPLINK github.com/{USER}", 13, C["dim"], MONO))
+    cx = x
+    for m in ("AERO ENG", "MECH ENG", "ROBOTICS"):
+        s_, w = boxed(cx, 190, m, 16, C["green"])
+        b.append(s_)
+        cx += w + 12
+    b.append(t(x, 238, "FPLN", 13, C["cyan"], MONO, 700))
+    b.append(t(x + 52, 238, "KBUF → RELLIS (A3M '27) → AIAA PAPER", 15, C["magenta"], MONO, 700))
+    b.append(f'<path d="M{x+52} 250 H{x+412}" stroke="{C["magenta"]}" stroke-width="2" stroke-dasharray="10 6"/>')
+    b.append(t(x, 284, "BASE", 13, C["cyan"], MONO, 700))
+    b.append(t(x + 52, 284, "University at Buffalo  ·  class of 2029", 15, C["white"], MONO))
+    b.append(t(x, 314, "ROLE", 13, C["cyan"], MONO, 700))
+    b.append(t(x + 52, 314, "A3M eVTOL team lead  ·  URC rover science lead", 15, C["white"], MONO))
+    b.append(f'<rect x="{x}" y="340" width="452" height="30" fill="none" stroke="{C["amber"]}" stroke-width="1.6"/>')
+    b.append(t(x + 10, 361, "CAUTION", 14, C["amber"], MONO, 700, extra='class="blink"'))
+    b.append(t(x + 92, 361, "MAY ATTEMPT TO FLY ANYTHING", 14, C["amber"], MONO, 700))
+
+    acx, acy, R = 772, 206, 118
+    b.append(f'<clipPath id="adi"><circle cx="{acx}" cy="{acy}" r="{R}"/></clipPath>')
+    ladder = []
+    for p in range(-40, 45, 5):
+        if p == 0:
+            continue
+        yy = acy - p * 2.6
+        hw = 34 if p % 10 == 0 else 16
+        ladder.append(f'<line x1="{acx-hw}" y1="{yy}" x2="{acx+hw}" y2="{yy}" stroke="#fff" stroke-width="1.6"/>')
+        if p % 10 == 0:
+            ladder.append(t(acx - hw - 6, yy + 4, abs(p), 11, "#fff", MONO, 700, "end"))
+            ladder.append(t(acx + hw + 6, yy + 4, abs(p), 11, "#fff", MONO, 700))
+    roll = [-9, 7, -4, 10, -9]
+    spl = ";".join(["0.45 0 0.55 1"] * 4)
+    b.append(f'<g clip-path="url(#adi)"><g>'
+             f'<animateTransform attributeName="transform" type="rotate" values="{";".join(f"{r} {acx} {acy}" for r in roll)}" '
+             f'dur="12s" repeatCount="indefinite" calcMode="spline" keySplines="{spl}"/>'
+             f'<g><animateTransform attributeName="transform" type="translate" values="0 -6;0 9;0 -3;0 6;0 -6" dur="9s" '
+             f'repeatCount="indefinite" calcMode="spline" keySplines="{spl}"/>'
+             f'<rect x="{acx-300}" y="{acy-300}" width="600" height="300" fill="{C["sky"]}"/>'
+             f'<rect x="{acx-300}" y="{acy}" width="600" height="300" fill="{C["ground"]}"/>'
+             f'<line x1="{acx-300}" y1="{acy}" x2="{acx+300}" y2="{acy}" stroke="#fff" stroke-width="2"/>'
+             + "".join(ladder) + '</g>'
+             f'<path d="M{acx} {acy-R+14} l-9 15 h18 z" fill="{C["white"]}"/></g></g>')
+    for a in (-60, -45, -30, -20, -10, 0, 10, 20, 30, 45, 60):
+        r1, r2 = R - 2, R - (14 if a % 30 == 0 else 8)
+        th = math.radians(a - 90)
+        b.append(f'<line x1="{acx+r1*math.cos(th):.1f}" y1="{acy+r1*math.sin(th):.1f}" x2="{acx+r2*math.cos(th):.1f}" '
+                 f'y2="{acy+r2*math.sin(th):.1f}" stroke="#fff" stroke-width="2"/>')
+    b.append(f'<path d="M{acx} {acy-R+2} l-8 -12 h16 z" fill="{C["amber"]}" stroke="#000"/>')
+    wing = f'M{acx-78} {acy} h46 l10 12 M{acx+78} {acy} h-46 l-10 12'
+    b.append(f'<path d="{wing}" fill="none" stroke="#000" stroke-width="7" stroke-linejoin="round"/>'
+             f'<path d="{wing}" fill="none" stroke="{C["amber"]}" stroke-width="4" stroke-linejoin="round"/>'
+             f'<rect x="{acx-4}" y="{acy-4}" width="8" height="8" fill="{C["amber"]}" stroke="#000" stroke-width="1.5"/>')
+    b.append(f'<circle cx="{acx}" cy="{acy}" r="{R}" fill="none" stroke="#000" stroke-width="5"/>'
+             f'<circle cx="{acx}" cy="{acy}" r="{R+3}" fill="none" stroke="{C["bezel2"]}" stroke-width="2"/>')
+
+    def tape(x, val, label, left):
+        y0, h, w = acy - 120, 240, 56
+        out = [f'<rect x="{x}" y="{y0}" width="{w}" height="{h}" fill="#1a2132" stroke="{C["line"]}"/>']
+        for v in range(max(0, val - 30), val + 31):
+            yy = acy - (v - val) * 4
+            if y0 + 8 < yy < y0 + h - 8 and v % 5 == 0:
+                xa, xb = (x + w - 8, x + w) if left else (x, x + 8)
+                out.append(f'<line x1="{xa}" y1="{yy}" x2="{xb}" y2="{yy}" stroke="#fff" stroke-width="1.5"/>')
+                if v % 10 == 0:
+                    out.append(t(x + w - 12 if left else x + 12, yy + 4, v, 12, "#fff", MONO, 400, "end" if left else "start"))
+        bw = 60
+        if left:
+            out.append(f'<path d="M{x-6} {acy-15} h{bw} l8 15 l-8 15 h-{bw} z" fill="#000" stroke="{C["white"]}" stroke-width="1.6"/>')
+            out.append(t(x - 6 + bw / 2, acy + 7, val, 18, C["green"], MONO, 700, "middle"))
+        else:
+            out.append(f'<path d="M{x+2} {acy-15} h{bw} v30 h-{bw} l-8 -15 z" fill="#000" stroke="{C["white"]}" stroke-width="1.6"/>')
+            out.append(t(x + 2 + bw / 2, acy + 7, val, 18, C["green"], MONO, 700, "middle"))
+        out.append(t(x + w / 2, y0 - 8, label, 12, C["cyan"], MONO, 700, "middle"))
+        return "".join(out)
+
+    b.append(tape(588, s["merged"], "MRG PR", True))
+    b.append(tape(904, s["commits"], "CMT/1Y", False))
+    b.append(t(772, 372, f"{s['contrib']} REPOS CONTRIBUTED  ·  SYNC {s['synced']}", 12, C["dim"], MONO, 400, "middle"))
+    b.append(glass(W, H))
+    write("pfd.svg", doc(W, H, "".join(b), ("mono", "monob", "sansb"),
+                         title="Sujal Dharne: Aerospace + Mechanical Engineering, robotics. University at Buffalo 2029."))
 
 
-def neofetch(s):
-    W, H = 1000, 620
-    b = [paper(W, H)]
-    wx, wy, ww, wh = 26, 26, 940, 560
-    b.append(box(wx, wy, ww, wh, C["white"], r=12, shadow=7))
-    b.append(f'<path d="M{wx} {wy+12} a12 12 0 0 1 12 -12 H{wx+ww-12} a12 12 0 0 1 12 12 V{wy+38} H{wx} Z" '
-             f'fill="{C["ink"]}"/>')
-    for i, c in enumerate((C["red"], C["yellow"], C["green"])):
-        b.append(f'<circle cx="{wx+22+i*20}" cy="{wy+19}" r="6" fill="{c}"/>')
-    b.append(text(wx + ww / 2, wy + 24, f"sujal@{USER}: ~ $ neofetch --drone", 13, MONO, C["paper"], 400, "middle"))
-    lh, ax, ay = 20.5, wx + 22, wy + 96
-    b.append(f'<text font-family="{MONO}" font-size="14" fill="{C["blue"]}" xml:space="preserve">')
-    for i, line in enumerate(ART):
-        b.append(f'<tspan x="{ax}" y="{ay+i*lh}">{esc(line)}</tspan>')
-    b.append('</text>')
-    b.append(text(ax + 60, ay + 16 * lh + 14, "fig. 1  quad, top view (not to scale)", 22, HAND, C["pink"]))
-    tx, ty, Wd = wx + 420, wy + 70, 54
-    rows = [("t", f"sujal@{USER}"), ("h", ""),
-            ("kv", "OS", "Windows 10, Linux, NuttX (PX4)"), ("kv", "Uptime", s["uptime"] + " on GitHub"),
-            ("kv", "Host", "University at Buffalo"), ("kv", "Kernel", "BS Aerospace + Mech Eng '29"),
-            ("kv", "Modules", "robotics minor, dean's list"), ("kv", "IDE", "VS Code, Fusion 360, KiCad 10"),
-            ("b",),
-            ("kv", "Lang.Code", "Python, Rust, C/C++, TypeScript"), ("kv", "Lang.Silicon", "ESP32, Arduino, RPi, Pixhawk"),
-            ("kv", "Lang.Fab", "SLA, SLS, FDM, laser cut"),
-            ("b",),
-            ("kv", "Missions", "A3M eVTOL lead, URC rover sci"), ("kv", "Swarm", "Crazyflie shapes + knots"),
-            ("kv", "Trophies", "Best HW Hack '25, StarkHacks '26"),
-            ("b",), ("h", "GitHub"),
-            ("kv2", "Merged PRs", s["merged"], "In review", s["open"]),
-            ("kv2", "Commits 1y", s["commits"], "Forks", s["forks"])]
-    y = ty
-    b.append(f'<text font-family="{MONO}" font-size="14" fill="{C["ink"]}" xml:space="preserve">')
-    for r in rows:
-        y += lh
-        if r[0] == "t":
-            b.append(f'<tspan x="{tx}" y="{y}" fill="{C["green"]}" font-weight="700">{esc(r[1])}</tspan>')
-        elif r[0] == "h":
-            lab = f"- {r[1]} " if r[1] else "-"
-            b.append(f'<tspan x="{tx}" y="{y}">{esc(lab + "-" * (Wd - len(lab)))}</tspan>')
-        elif r[0] == "kv":
-            k, v = r[1], r[2]
-            d = "." * max(2, Wd - len(k) - len(v) - 5)
-            b.append(f'<tspan x="{tx}" y="{y}">. </tspan><tspan fill="{C["blue"]}" font-weight="700">{esc(k)}</tspan>'
-                     f'<tspan>:</tspan><tspan fill="#b3b0aa"> {d} </tspan><tspan>{esc(v)}</tspan>')
-        elif r[0] == "kv2":
-            k1, v1, k2, v2 = r[1:]
-            d1 = "." * max(2, 21 - len(k1) - len(str(v1)))
-            d2 = "." * max(2, 24 - len(k2) - len(str(v2)))
-            b.append(f'<tspan x="{tx}" y="{y}">. </tspan><tspan fill="{C["blue"]}" font-weight="700">{k1}</tspan>'
-                     f'<tspan>:</tspan><tspan fill="#b3b0aa"> {d1} </tspan><tspan font-weight="700">{v1}</tspan>'
-                     f'<tspan> | </tspan><tspan fill="{C["blue"]}" font-weight="700">{k2}</tspan><tspan>:</tspan>'
-                     f'<tspan fill="#b3b0aa"> {d2} </tspan><tspan font-weight="700">{v2}</tspan>')
-    y += lh * 1.6
-    b.append(f'<tspan x="{tx}" y="{y}" fill="{C["green"]}" font-weight="700">sujal@{USER}:~$ </tspan>'
-             f'<tspan class="cur">█</tspan></text>')
-    # palette swatches like neofetch's colour row
-    for i, c in enumerate((C["ink"], C["red"], C["orange"], C["yellow"], C["green"], C["mint"], C["blue"], C["pink"])):
-        b.append(f'<rect x="{tx+i*30}" y="{y+14}" width="30" height="14" fill="{c}" stroke="{C["ink"]}" stroke-width="1"/>')
-    write("neofetch.svg", doc(W, H, "".join(b), fonts=("mono", "monob", "hand"),
-                              extra_css=".cur{animation:b 1.1s steps(1) infinite}@keyframes b{50%{opacity:0}}",
-                              title="neofetch-style card with live GitHub stats"))
-
-
-# ---------------------------------------------------------------- hangar (projects)
-PROJECTS = [
-    ("01", "A3M eVTOL", C["yellow"], C["ink"], "Autonomous ducted-quad for the A3M 2027 inspection track.",
-     ["CAD", "Gazebo", "PX4", "fly"], ["Python", "PX4", "Gazebo"]),
-    ("02", "MedDrone X500", C["blue"], C["white"], "Medical-transport drone built on a Holybro X500 V2.",
-     ["Fusion", "sim", "route", "drop"], ["Fusion 360", "PX4"]),
-    ("03", "Crazyflie Swarm", C["pink"], C["ink"], "Multi-drone shape flights, and drones that tie knots.",
-     ["plan", "check", "sim", "Vicon"], ["Python", "cflib"]),
-    ("04", "AeroAqua", C["mint"], C["ink"], "A 7-inch drone that flies AND dives. Yes, on purpose.",
-     ["params", "budget", "sim", "CAD"], ["Python", "CAD API"]),
-    ("05", "PrintFarm Cell", C["green"], C["ink"], "xArm 6 robot tending a rack of Prusa 3D printers.",
-     ["URDF", "ROS 2", "rack", "tend"], ["ROS 2", "URDF"]),
-    ("06", "RipeSense", C["orange"], C["ink"], "Camera + spectral + gas sensor pod that grades fruit.",
-     ["sense", "fuse", "ML", "xArm"], ["ESP32", "ML", "DFM"]),
+# ---------------------------------------------------------------- MCDU (about)
+MCDU_ROWS = [
+    (("OPERATOR", "SUJAL DHARNE"), ("BASE", "KBUF / BUFFALO NY")),
+    (("DEGREE", "BS AERO + MECH"), ("MINOR", "ROBOTICS")),
+    (("CODE", "PY RUST C++ TS"), ("SILICON", "ESP32 PX4 RPI")),
+    (("CAD/CAE", "FUSION SW ANSYS"), ("FAB", "SLA SLS FDM LASER")),
+    (("LABS", "DML TECH, DREAM LEAD"), ("PRIOR", "BRAMHASTRA A&D")),
+    (("<TROPHIES", "BEST HW HACK '25"), ("CONTACT>", "IN/SUJAL-DHARNE")),
 ]
 
 
-def hangar():
-    W, H = 1000, 640
-    b = [paper(W, H)]
-    b.append(text(40, 66, "~/hangar", 54, PIXEL))
-    b.append(text(250, 62, "(repos stay private while in flight-test. ask me!)", 26, HAND, C["blue"],
-                  extra='transform="rotate(-2 250 62)"'))
-    cw, ch, gx, gy, x0, y0 = 290, 240, 26, 30, 40, 96
-    for i, (num, name, col, tcol, desc, flow, tech) in enumerate(PROJECTS):
-        x = x0 + (i % 3) * (cw + gx)
-        y = y0 + (i // 3) * (ch + gy)
-        # folder tab + body
-        b.append(f'<path d="M{x+6} {y+6} h104 l16 22 H{x+cw+6} V{y+ch+6} H{x+6} Z" fill="{C["ink"]}"/>')
-        b.append(f'<path d="M{x} {y+8} a8 8 0 0 1 8 -8 h88 a8 8 0 0 1 7 4 l14 18 H{x+cw-8} a8 8 0 0 1 8 8 '
-                 f'V{y+ch-8} a8 8 0 0 1 -8 8 H{x+8} a8 8 0 0 1 -8 -8 Z" fill="{col}" stroke="{C["ink"]}" stroke-width="2"/>')
-        b.append(text(x + 14, y + 18, f"{num} //", 12, MONO, tcol, 700))
-        b.append(text(x + 16, y + 66, name, 38, PIXEL, tcol))
-        for j, line in enumerate(textwrap.wrap(desc, 31)):
-            b.append(text(x + 16, y + 94 + j * 19, line, 13, MONO, tcol))
-        # flow strip
-        fy = y + 150
-        b.append(f'<rect x="{x+14}" y="{fy}" width="{cw-28}" height="34" rx="6" fill="{C["white"]}" '
-                 f'stroke="{C["ink"]}" stroke-width="2"/>')
-        seg = (cw - 28) / len(flow)
-        for k, step in enumerate(flow):
-            cx = x + 14 + seg * k + seg / 2
-            b.append(text(cx, fy + 22, f"{k+1}.{step}", 10.5, MONO, C["ink"], 700, "middle"))
-            if k:
-                b.append(text(x + 14 + seg * k, fy + 22, "›", 14, MONO, C["muted"], 700, "middle"))
-        cx = x + 14
-        for t in tech:
-            w = int(len(t) * 11 * 0.62 + 16)
-            b.append(f'<rect x="{cx}" y="{y+ch-40}" width="{w}" height="24" rx="12" fill="{C["paper"]}" '
-                     f'stroke="{C["ink"]}" stroke-width="1.8"/>')
-            b.append(text(cx + w / 2, y + ch - 24, t, 11, MONO, C["ink"], 700, "middle"))
-            cx += w + 8
-    write("hangar.svg", doc(W, H, "".join(b), title="Projects: A3M eVTOL, MedDrone, Crazyflie swarm, AeroAqua, PrintFarm cell, RipeSense"))
+def mcdu(s):
+    W, H = 1000, 470
+    b = [bezel(W, H, "MCDU 1")]
+    sx0, sx1, sy0 = 92, W - 92, 34
+    b.append(f'<rect x="{sx0}" y="{sy0}" width="{sx1-sx0}" height="{H-78}" fill="#000" stroke="{C["line"]}" stroke-width="2"/>')
+    b.append(t(W / 2, sy0 + 34, "ACFT STATUS", 22, C["white"], MONO, 700, "middle"))
+    b.append(t(sx1 - 16, sy0 + 34, "1/1", 16, C["white"], MONO, 400, "end"))
+    lx, rx = sx0 + 22, sx1 - 22
+    for i, (L, R) in enumerate(MCDU_ROWS):
+        y = sy0 + 70 + i * 50
+        b.append(t(lx, y, L[0], 13, C["cyan"]))
+        b.append(t(lx, y + 22, L[1], 20, C["green"], MONO, 700))
+        b.append(t(rx, y, R[0], 13, C["cyan"], MONO, 400, "end"))
+        b.append(t(rx, y + 22, R[1], 20, C["green"], MONO, 700, "end"))
+        for kx in (34, W - 74):
+            b.append(f'<rect x="{kx}" y="{y+3}" width="40" height="22" rx="3" fill="#2d3548" stroke="#000" stroke-width="1.5"/>'
+                     f'<line x1="{kx+12}" y1="{y+14}" x2="{kx+28}" y2="{y+14}" stroke="{C["dim"]}" stroke-width="2"/>')
+    yy = H - 62
+    b.append(f'<line x1="{sx0+10}" y1="{yy-26}" x2="{sx1-10}" y2="{yy-26}" stroke="{C["line"]}"/>')
+    sp = f"[ ON GITHUB {s['uptime']} ]"
+    b.append(t(lx, yy, sp, 18, C["white"], MONO, 700))
+    b.append(t(lx + (len(sp) + 1) * 18 * CW, yy, "▮", 18, C["white"], MONO, 700, extra='class="blink"'))
+    b.append(t(rx, yy, f"{s['merged']} MERGED UPSTREAM", 18, C["amber"], MONO, 700, "end"))
+    b.append(glass(W, H))
+    write("mcdu.svg", doc(W, H, "".join(b), ("mono", "monob"), title="About: operator status page"))
 
 
-# ---------------------------------------------------------------- telemetry
-def telemetry(s):
-    W, H = 1000, 350
-    b = [paper(W, H)]
-    b.append(text(40, 62, "$ telemetry --live", 44, PIXEL))
-    b.append(text(W - 40, 58, f"last sync {s['synced']}", 13, MONO, C["muted"], 400, "end"))
-    tiles = [("MERGED PRs", s["merged"], C["green"]), ("IN REVIEW", s["open"], C["yellow"]),
-             ("REPOS TOUCHED", s["contrib"], C["pink"]), ("COMMITS / 1Y", s["commits"], C["blue"])]
-    tw, gap = 220, 13
-    for i, (lab, val, col) in enumerate(tiles):
-        x = 40 + i * (tw + gap)
-        tcol = C["white"] if col == C["blue"] else C["ink"]
-        b.append(box(x, 88, tw, 118, col, r=10, shadow=5))
-        b.append(text(x + 16, 114, lab, 13, MONO, tcol, 700))
-        b.append(text(x + 16, 186, val, 76, PIXEL, tcol))
-    # mission progress
-    goal = 150
-    frac = min(1, s["merged"] / goal)
-    bx, by, bw, bh = 40, 266, 915, 36
-    b.append(text(bx, by - 10, f"MISSION  {s['merged']}/{goal} merged upstream", 14, MONO, C["ink"], 700))
-    b.append(text(bx + bw, by - 10, f"{frac*100:4.1f}%", 14, MONO, C["ink"], 700, "end"))
-    b.append(box(bx, by, bw, bh, C["white"], r=8, shadow=4))
-    b.append(f'<clipPath id="pc"><rect x="{bx}" y="{by}" width="{bw}" height="{bh}" rx="8"/></clipPath>')
-    b.append(f'<rect x="{bx}" y="{by}" width="{bw*frac:.1f}" height="{bh}" fill="url(#haz)" clip-path="url(#pc)">'
-             f'<animate attributeName="width" from="0" to="{bw*frac:.1f}" dur="1.6s" fill="freeze"/></rect>')
-    b.append(f'<rect x="{bx}" y="{by}" width="{bw}" height="{bh}" rx="8" fill="none" stroke="{C["ink"]}" stroke-width="2"/>')
-    b.append(text(bx + bw * frac + 18, by + 26, "<- send help (and code review)", 24, HAND, C["blue"]))
-    write("telemetry.svg", doc(W, H, "".join(b), fonts=("mono", "monob", "pixel", "hand"),
-                               title=f"{s['merged']} merged PRs, {s['open']} in review"))
+# ---------------------------------------------------------------- flight strips (projects)
+STRIPS = [
+    # callsign, type, (status, colour), route, remarks, edge colour
+    ("MED712", "X500 V2", ("BENCH", "amber"), "A3M MEDICAL TRANSPORT",
+     "Payload 39/39 checks at FoS ≥ 2; DAA + precision landing", "cyan"),
+    ("INS712", "QUAD", ("SIM", "amber"), "A3M '27 TRACK I INSPECTION",
+     "Inspection drone: simulator, autonomy stack, letter reader, bench tools", "cyan"),
+    ("KNOT4", "CF SWARM", ("IN WORK", "magenta"), "CRAZYSIM → VICON → AIAA",
+     "4+ Crazyflies tie a knot with a rope; sim + hardware; paper Feb '27", "magenta"),
+    ("SHAPE2", "CF x2", ("READY", "green"), "COORDINATED SHAPE FLIGHT",
+     "Two-drone shape planner, safety checks, built-in sim, cflib backend", "magenta"),
+    ("AQUA7", "HAAV 7in", ("DESIGN", "amber"), "AIR ⇄ WATER",
+     "Flies AND dives: 4S, sealed acrylic hull, +20% buoyancy failsafe", "green"),
+    ("URCSCI", "ROVER", ("BUILD", "amber"), "SPACE BULLS · URC SCIENCE",
+     "Auger actuator that drills and retrieves subsurface soil samples", "green"),
+    ("DUSTR", "ARDUINO", ("LANDED", "green"), "UB HACKING '25 · BEST HW HACK",
+     "Vacuum → autonomous robot in 24 h for under $80 (public repo)", "amber"),
+]
+
+
+def strips():
+    W, sh, gap, top = 1000, 66, 10, 80
+    H = top + len(STRIPS) * (sh + gap) + 24
+    b = [bezel(W, H, "ATC  ·  FLIGHT PROGRESS STRIPS")]
+    b.append(t(40, 58, "ACTIVE FLIGHTS", 20, C["white"], MONO, 700))
+    b.append(t(W - 40, 58, "repos private while in flight test", 13, C["dim"], MONO, 400, "end"))
+    for i, (cs, typ, (st, stc), route, rmk, col) in enumerate(STRIPS):
+        y = top + i * (sh + gap)
+        x0, x1 = 34, W - 34
+        b.append(f'<rect x="{x0}" y="{y}" width="{x1-x0}" height="{sh}" rx="3" fill="#e9e4d2"/>')
+        b.append(f'<rect x="{x0}" y="{y}" width="10" height="{sh}" rx="2" fill="{C[col]}"/>')
+        for cx in (x0 + 150, x0 + 262, x1 - 124):
+            b.append(f'<line x1="{cx}" y1="{y+6}" x2="{cx}" y2="{y+sh-6}" stroke="#9b947c" stroke-width="1.2"/>')
+        b.append(t(x0 + 22, y + 30, cs, 22, "#111", MONO, 700))
+        b.append(t(x0 + 22, y + 52, f"{i+1:02d}", 12, "#6b6553", MONO, 700))
+        b.append(t(x0 + 162, y + 30, typ, 15, "#111", MONO, 700))
+        b.append(t(x0 + 162, y + 52, "TYPE", 11, "#6b6553"))
+        b.append(t(x0 + 274, y + 27, route, 15, "#7a1f6e", MONO, 700))
+        b.append(t(x0 + 274, y + 50, rmk, 12, "#2a2a2a"))
+        sw = len(st) * 14 * CW + 18
+        b.append(f'<rect x="{x1-62-sw/2}" y="{y+18}" width="{sw}" height="28" rx="3" fill="#000"/>')
+        b.append(t(x1 - 62, y + 37, st, 14, C[stc], MONO, 700, "middle"))
+    b.append(glass(W, H))
+    write("strips.svg", doc(W, H, "".join(b), ("mono", "monob"),
+                            title="Projects: MedDrone, A3M inspection, Crazyflie knot-tying, swarm shapes, AeroAqua, URC rover, DUSTR"))
+
+
+# ---------------------------------------------------------------- EICAS (open source)
+UPSTREAM = [  # repo (lowercase owner/name), label, what was fixed
+    ("rocketpy-team/rocketpy", "RocketPy", "fin flutter, tank CoM, Monte Carlo convergence"),
+    ("mavlink/mavsdk-python", "MAVSDK-Python", "Remote ID plugin, offboard yaw from CSV"),
+    ("ublox-rs/ublox", "ublox-rs", "ESF sensor-fusion measurement decoding"),
+    ("ros2/ros2_documentation", "ROS 2 docs", "RViz plugin tutorials, resource URLs"),
+    ("phylliade/ikpy", "IKPy", "inverse-kinematics convergence warning"),
+    ("esp-rs/espflash", "espflash", "Secure Download Mode diagnostics"),
+]
+
+
+def eicas(s):
+    W, H = 1000, 456
+    b = [bezel(W, H, "EICAS  ·  UPSTREAM")]
+
+    def dial(cx, cy, val, vmax, label, unit, col):
+        r, a0, a1 = 62, 210, -30
+        pt = lambda a, rr: (cx + rr * math.cos(math.radians(a)), cy - rr * math.sin(math.radians(a)))
+        (x0, y0), (x1, y1) = pt(a0, r), pt(a1, r)
+        out = [f'<path d="M{x0:.1f} {y0:.1f} A{r} {r} 0 1 1 {x1:.1f} {y1:.1f}" fill="none" stroke="#fff" stroke-width="2"/>']
+        xa, ya = pt(a1 + 24, r)
+        out.append(f'<path d="M{xa:.1f} {ya:.1f} A{r} {r} 0 0 1 {x1:.1f} {y1:.1f}" fill="none" stroke="{C["amber"]}" stroke-width="5"/>')
+        for k in range(11):
+            a = a0 - (a0 - a1) * k / 10
+            p1, p2 = pt(a, r), pt(a, r - (11 if k % 5 == 0 else 6))
+            out.append(f'<line x1="{p1[0]:.1f}" y1="{p1[1]:.1f}" x2="{p2[0]:.1f}" y2="{p2[1]:.1f}" stroke="#fff" stroke-width="1.6"/>')
+        an = a0 - (a0 - a1) * min(1, val / vmax)
+        # filled sweep from start to value, like an engine N1 arc
+        if val:
+            xs, ys = pt(a0, r - 16)
+            xe, ye = pt(an, r - 16)
+            large = 1 if (a0 - an) > 180 else 0
+            out.append(f'<path d="M{cx} {cy} L{xs:.1f} {ys:.1f} A{r-16} {r-16} 0 {large} 1 {xe:.1f} {ye:.1f} Z" fill="{col}" opacity=".18"/>')
+        nx, ny = pt(an, r - 4)
+        out.append(f'<line x1="{cx}" y1="{cy}" x2="{nx:.1f}" y2="{ny:.1f}" stroke="{col}" stroke-width="4" stroke-linecap="round">'
+                   f'<animateTransform attributeName="transform" type="rotate" from="{(an-a0):.1f} {cx} {cy}" to="0 {cx} {cy}" '
+                   f'dur="1.8s" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines="0.2 0.8 0.3 1"/></line>')
+        out.append(f'<circle cx="{cx}" cy="{cy}" r="5" fill="{col}"/>')
+        out.append(f'<rect x="{cx+4}" y="{cy+8}" width="70" height="30" fill="#000" stroke="#fff" stroke-width="1.6"/>')
+        out.append(t(cx + 66, cy + 30, val, 20, col, MONO, 700, "end"))
+        out.append(t(cx, cy + 64, label, 13, C["cyan"], MONO, 700, "middle"))
+        out.append(t(cx, cy + 80, unit, 11, C["dim"], MONO, 400, "middle"))
+        return "".join(out)
+
+    dials = [(s["merged"], 150, "MERGED", "goal 150", C["green"]),
+             (s["open"], 150, "IN REVIEW", "open PRs", C["white"]),
+             (s["contrib"], 150, "REPOS", "contributed to", C["white"]),
+             (s["commits"], 500, "COMMITS", "last 12 months", C["white"])]
+    for i, d in enumerate(dials):
+        b.append(dial(140 + i * 240, 106, *d))
+    y = 230
+    b.append(f'<line x1="40" y1="{y-14}" x2="{W-40}" y2="{y-14}" stroke="{C["line"]}" stroke-width="1.5"/>')
+    b.append(t(40, y + 8, "UPSTREAM LOG", 14, C["white"], MONO, 700))
+    b.append(t(W - 40, y + 8, "merged PRs · aero + robotics", 12, C["dim"], MONO, 400, "end"))
+    for i, (repo, name, what) in enumerate(UPSTREAM):
+        yy = y + 38 + i * 27
+        n = s["by_repo"].get(repo, 0)
+        b.append(t(40, yy, name, 15, C["green"], MONO, 700))
+        b.append(t(40 + (len(name) + 1) * 15 * CW, yy, "." * max(2, 15 - len(name)), 15, C["dim"]))
+        b.append(t(40 + 17 * 15 * CW, yy, what, 15, C["white"]))
+        if n:
+            b.append(t(W - 40, yy, f"×{n}", 15, C["cyan"], MONO, 700, "end"))
+    b.append(glass(W, H))
+    write("eicas.svg", doc(W, H, "".join(b), ("mono", "monob"),
+                           title=f"{s['merged']} merged PRs including RocketPy, MAVSDK-Python, ublox-rs and ROS 2 docs"))
 
 
 # ---------------------------------------------------------------- footer
 def footer():
-    W, H = 1000, 110
-    b = [paper(W, H, 14)]
-    b.append(f'<clipPath id="fc"><rect x="1" y="1" width="{W-2}" height="{H-2}" rx="14"/></clipPath>'
-             f'<rect x="0" y="0" width="{W}" height="16" fill="url(#haz)" clip-path="url(#fc)"/>'
-             f'<line x1="0" y1="16" x2="{W}" y2="16" stroke="{C["ink"]}" stroke-width="2"/>'
-             f'<rect x="1" y="1" width="{W-2}" height="{H-2}" rx="14" fill="none" stroke="{C["ink"]}" stroke-width="2"/>')
-    b.append(text(40, 76, "END OF TRANSMISSION", 46, PIXEL))
-    b.append(text(W - 40, 70, f"sujal@{USER}:~$ exit 0  // disarming motors...", 14, MONO, C["muted"], 400, "end"))
-    write("footer.svg", doc(W, H, "".join(b), fonts=("mono", "pixel"), title="End of transmission"))
+    W, H = 1000, 96
+    b = [bezel(W, H)]
+    b.append(t(40, 56, "ECAM MEMO", 13, C["cyan"], MONO, 700))
+    b.append(t(150, 57, "ENG 1+2 OFF  ·  PARK BRK SET  ·  LOG SAVED", 17, C["green"], MONO, 700))
+    b.append(t(W - 40, 57, f"{USER}:~$ exit 0", 14, C["dim"], MONO, 400, "end"))
+    b.append(glass(W, H))
+    write("footer.svg", doc(W, H, "".join(b), ("mono", "monob"), title="End of flight"))
 
 
 if __name__ == "__main__":
     s = stats()
-    header(); neofetch(s); hangar(); telemetry(s); footer()
-    print(json.dumps(s))
+    pfd(s); mcdu(s); strips(); eicas(s); footer()
+    print(json.dumps({k: v for k, v in s.items() if k != "by_repo"}), s["by_repo"])
