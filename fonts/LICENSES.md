@@ -1,3 +1,4 @@
 Fonts from Google Fonts, SIL Open Font License 1.1:
-- B612 and B612 Mono (Airbus, Intactile Design, Ecole Nationale de l'Aviation Civile)
+- Inter (Rasmus Andersson)
+- JetBrains Mono (JetBrains)
 Embedded as base64 in the generated SVGs.
