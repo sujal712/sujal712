@@ -67,7 +67,7 @@ I contribute fixes and features to tools I use: Rust crates for embedded, GNSS a
 ### 📊 Stats
 
 <p align="center">
-  <img height="165" src="https://github-readme-stats.vercel.app/api?username=sujal712&show_icons=true&count_private=true&hide_border=true&theme=tokyonight&bg_color=0b1d3a&title_color=38bdf8&icon_color=38bdf8" alt="GitHub stats" />
+  <img height="165" src="./profile-summary-card-output/tokyonight/3-stats.svg" alt="GitHub stats" />
   <img height="165" src="https://streak-stats.demolab.com?user=sujal712&hide_border=true&theme=tokyonight&background=0b1d3a&ring=38bdf8&fire=38bdf8&currStreakLabel=38bdf8" alt="GitHub streak" />
 </p>
 
