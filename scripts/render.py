@@ -4,7 +4,7 @@ Colour logic follows avionics convention: green = active/normal, cyan = selected
 magenta = flight path, amber = caution, white = data. Font: B612 / B612 Mono (Airbus cockpit font, OFL),
 embedded as base64 so it renders inside GitHub's <img> sandbox.
 
-Outputs (repo root): pfd.svg, mcdu.svg, strips.svg, eicas.svg, footer.svg
+Outputs (repo root): pfd.svg, neofetch.svg, strips.svg, strike.svg, tower.svg, footer.svg
 Run by .github/workflows/render.yml every 6 h. Needs GITHUB_TOKEN for live stats.
 Edit facts HERE, never in the generated SVGs.
 """
@@ -49,7 +49,8 @@ def search(q, n=100):
 def stats():
     q = """query($u:String!){ user(login:$u){ createdAt
       repositoriesContributedTo(contributionTypes:[COMMIT,PULL_REQUEST]){ totalCount }
-      contributionsCollection{ totalCommitContributions restrictedContributionsCount } } }"""
+      contributionsCollection{ totalCommitContributions restrictedContributionsCount
+        contributionCalendar{ totalContributions weeks{ contributionDays{ contributionCount weekday } } } } } }"""
     u = api("https://api.github.com/graphql", {"query": q, "variables": {"u": USER}})["data"]["user"]
     created = dt.datetime.fromisoformat(u["createdAt"].replace("Z", "+00:00"))
     years, days = divmod((dt.datetime.now(dt.timezone.utc) - created).days, 365)
@@ -59,7 +60,7 @@ def stats():
     return {"uptime": f"{years}Y {days:03d}D", "contrib": u["repositoriesContributedTo"]["totalCount"],
             "commits": cc["totalCommitContributions"] + cc["restrictedContributionsCount"],
             "merged": merged["total_count"], "open": search(f"author:{USER} is:pr is:open", 1)["total_count"],
-            "by_repo": dict(by_repo), "synced": dt.datetime.now(dt.timezone.utc).strftime("%d%H%MZ %b %Y").upper()}
+            "by_repo": dict(by_repo), "calendar": cc["contributionCalendar"], "synced": dt.datetime.now(dt.timezone.utc).strftime("%d%H%MZ %b %Y").upper()}
 
 
 # ---------------------------------------------------------------- svg helpers
@@ -204,42 +205,64 @@ def pfd(s):
                          title="Sujal Dharne: Aerospace + Mechanical Engineering, robotics. University at Buffalo 2029."))
 
 
-# ---------------------------------------------------------------- MCDU (about)
-MCDU_ROWS = [
-    (("OPERATOR", "SUJAL DHARNE"), ("BASE", "KBUF / BUFFALO NY")),
-    (("DEGREE", "BS AERO + MECH"), ("MINOR", "ROBOTICS")),
-    (("CODE", "PY RUST C++ TS"), ("SILICON", "ESP32 PX4 RPI")),
-    (("CAD/CAE", "FUSION SW ANSYS"), ("FAB", "SLA SLS FDM LASER")),
-    (("LABS", "DML TECH, DREAM LEAD"), ("PRIOR", "BRAMHASTRA A&D")),
-    (("<TROPHIES", "BEST HW HACK '25"), ("CONTACT>", "IN/SUJAL-DHARNE")),
-]
+# ---------------------------------------------------------------- neofetch terminal (about)
+ART = r"""
+       .-~~~-.                .-~~~-.
+     /    |    \            /    |    \
+    | ----+---- |          | ----+---- |
+     \    |    /            \    |    /
+       '-._.-'\              /'-._.-'
+               \  .------.  /
+                \ | [##] | /
+                 \| o  o |/
+                  | PX4  |
+                 /| ==== |\
+                / '------' \
+       .-~~~-. /    |  |    \ .-~~~-.
+     /    |    \   _|__|_   /    |    \
+    | ----+---- | [_GNSS_] | ----+---- |
+     \    |    /            \    |    /
+       '-._.-'                '-._.-'
+""".strip("\n").split("\n")
 
 
-def mcdu(s):
+def neofetch(s):
     W, H = 1000, 470
-    b = [bezel(W, H, "MCDU 1")]
-    sx0, sx1, sy0 = 92, W - 92, 34
-    b.append(f'<rect x="{sx0}" y="{sy0}" width="{sx1-sx0}" height="{H-78}" fill="#000" stroke="{C["line"]}" stroke-width="2"/>')
-    b.append(t(W / 2, sy0 + 34, "ACFT STATUS", 22, C["white"], MONO, 700, "middle"))
-    b.append(t(sx1 - 16, sy0 + 34, "1/1", 16, C["white"], MONO, 400, "end"))
-    lx, rx = sx0 + 22, sx1 - 22
-    for i, (L, R) in enumerate(MCDU_ROWS):
-        y = sy0 + 70 + i * 50
-        b.append(t(lx, y, L[0], 13, C["cyan"]))
-        b.append(t(lx, y + 22, L[1], 20, C["green"], MONO, 700))
-        b.append(t(rx, y, R[0], 13, C["cyan"], MONO, 400, "end"))
-        b.append(t(rx, y + 22, R[1], 20, C["green"], MONO, 700, "end"))
-        for kx in (34, W - 74):
-            b.append(f'<rect x="{kx}" y="{y+3}" width="40" height="22" rx="3" fill="#2d3548" stroke="#000" stroke-width="1.5"/>'
-                     f'<line x1="{kx+12}" y1="{y+14}" x2="{kx+28}" y2="{y+14}" stroke="{C["dim"]}" stroke-width="2"/>')
-    yy = H - 62
-    b.append(f'<line x1="{sx0+10}" y1="{yy-26}" x2="{sx1-10}" y2="{yy-26}" stroke="{C["line"]}"/>')
-    sp = f"[ ON GITHUB {s['uptime']} ]"
-    b.append(t(lx, yy, sp, 18, C["white"], MONO, 700))
-    b.append(t(lx + (len(sp) + 1) * 18 * CW, yy, "▮", 18, C["white"], MONO, 700, extra='class="blink"'))
-    b.append(t(rx, yy, f"{s['merged']} MERGED UPSTREAM", 18, C["amber"], MONO, 700, "end"))
+    b = [bezel(W, H)]
+    b.append(f'<rect x="14" y="14" width="{W-28}" height="30" rx="8" fill="{C["bezel"]}"/>'
+             f'<rect x="14" y="34" width="{W-28}" height="10" fill="{C["bezel"]}"/>')
+    for i, c in enumerate((C["red"], C["amber"], C["green"])):
+        b.append(f'<circle cx="{34+i*18}" cy="29" r="5" fill="{c}"/>')
+    b.append(t(W / 2, 34, f"sujal@{USER}: ~ $ neofetch --drone", 12, C["dim"], MONO, 400, "middle"))
+    lh, ax, ay = 20, 40, 90
+    b.append(f'<text font-family="{MONO}" font-size="13.5" fill="{C["cyan"]}" xml:space="preserve">')
+    b += [f'<tspan x="{ax}" y="{ay+i*lh}">{esc(line)}</tspan>' for i, line in enumerate(ART)]
+    b.append('</text>')
+    r = s["by_repo"]
+    up = f"RocketPy ×{r.get('rocketpy-team/rocketpy', 0)}, MAVSDK ×{r.get('mavlink/mavsdk-python', 0)}, ROS 2 ×{r.get('ros2/ros2_documentation', 0)}"
+    rows = [("OS", "Windows, Linux, NuttX (PX4)"), ("Host", "University at Buffalo"),
+            ("Kernel", "BS Aero + Mech Eng '29"), ("Modules", "robotics minor"),
+            ("Uptime", s["uptime"].lower() + " on GitHub"), ("Shell", "python, rust, c++, ts"),
+            ("Hardware", "ESP32, Pixhawk, Crazyflie"), ("CAD", "Fusion, SolidWorks, KiCad"),
+            ("Missions", "A3M eVTOL lead, URC rover"), ("Upstream", up),
+            ("PRs", f"{s['merged']} merged, {s['open']} in review"), ("Trophies", "Best HW Hack '25, StarkHacks '26")]
+    tx, y, Wd = 430, 74, 52
+    b.append(f'<text font-family="{MONO}" font-size="14" fill="{C["white"]}" xml:space="preserve">')
+    b.append(f'<tspan x="{tx}" y="{y}" fill="{C["green"]}" font-weight="700">sujal@{USER}</tspan>')
+    y += lh
+    b.append(f'<tspan x="{tx}" y="{y}" fill="{C["dim"]}">{"-" * Wd}</tspan>')
+    for k, v in rows:
+        y += lh + 2
+        d = "." * max(2, Wd - len(k) - len(v) - 3)
+        b.append(f'<tspan x="{tx}" y="{y}" fill="{C["cyan"]}" font-weight="700">{esc(k)}</tspan><tspan>:</tspan>'
+                 f'<tspan fill="#3a465e"> {d} </tspan><tspan>{esc(v)}</tspan>')
+    y += lh * 1.7
+    b.append(f'<tspan x="{tx}" y="{y}" fill="{C["green"]}" font-weight="700">sujal@{USER}:~$ </tspan>'
+             f'<tspan class="blink">▮</tspan></text>')
+    for i, c in enumerate((C["bg"], C["red"], C["amber"], C["green"], C["cyan"], C["sky"], C["magenta"], C["white"])):
+        b.append(f'<rect x="{tx+i*28}" y="{y+16}" width="28" height="12" fill="{c}" stroke="#3a465e"/>')
     b.append(glass(W, H))
-    write("mcdu.svg", doc(W, H, "".join(b), ("mono", "monob"), title="About: operator status page"))
+    write("neofetch.svg", doc(W, H, "".join(b), ("mono", "monob"), title="neofetch: about Sujal, live GitHub stats"))
 
 
 # ---------------------------------------------------------------- flight strips (projects)
@@ -251,12 +274,8 @@ STRIPS = [
      "Inspection drone: simulator, autonomy stack, letter reader, bench tools", "cyan"),
     ("KNOT4", "CF SWARM", ("IN WORK", "magenta"), "CRAZYSIM → VICON → AIAA",
      "4+ Crazyflies tie a knot with a rope; sim + hardware; paper Feb '27", "magenta"),
-    ("SHAPE2", "CF x2", ("READY", "green"), "COORDINATED SHAPE FLIGHT",
-     "Two-drone shape planner, safety checks, built-in sim, cflib backend", "magenta"),
     ("AQUA7", "HAAV 7in", ("DESIGN", "amber"), "AIR ⇄ WATER",
      "Flies AND dives: 4S, sealed acrylic hull, +20% buoyancy failsafe", "green"),
-    ("URCSCI", "ROVER", ("BUILD", "amber"), "SPACE BULLS · URC SCIENCE",
-     "Auger actuator that drills and retrieves subsurface soil samples", "green"),
     ("DUSTR", "ARDUINO", ("LANDED", "green"), "UB HACKING '25 · BEST HW HACK",
      "Vacuum → autonomous robot in 24 h for under $80 (public repo)", "amber"),
 ]
@@ -289,71 +308,130 @@ def strips():
                             title="Projects: MedDrone, A3M inspection, Crazyflie knot-tying, swarm shapes, AeroAqua, URC rover, DUSTR"))
 
 
-# ---------------------------------------------------------------- EICAS (open source)
-UPSTREAM = [  # repo (lowercase owner/name), label, what was fixed
-    ("rocketpy-team/rocketpy", "RocketPy", "fin flutter, tank CoM, Monte Carlo convergence"),
-    ("mavlink/mavsdk-python", "MAVSDK-Python", "Remote ID plugin, offboard yaw from CSV"),
-    ("ublox-rs/ublox", "ublox-rs", "ESF sensor-fusion measurement decoding"),
-    ("ros2/ros2_documentation", "ROS 2 docs", "RViz plugin tutorials, resource URLs"),
-    ("phylliade/ikpy", "IKPy", "inverse-kinematics convergence warning"),
-    ("esp-rs/espflash", "espflash", "Secure Download Mode diagnostics"),
-]
-
-
-def eicas(s):
-    W, H = 1000, 456
-    b = [bezel(W, H, "EICAS  ·  UPSTREAM")]
-
-    def dial(cx, cy, val, vmax, label, unit, col):
-        r, a0, a1 = 62, 210, -30
-        pt = lambda a, rr: (cx + rr * math.cos(math.radians(a)), cy - rr * math.sin(math.radians(a)))
-        (x0, y0), (x1, y1) = pt(a0, r), pt(a1, r)
-        out = [f'<path d="M{x0:.1f} {y0:.1f} A{r} {r} 0 1 1 {x1:.1f} {y1:.1f}" fill="none" stroke="#fff" stroke-width="2"/>']
-        xa, ya = pt(a1 + 24, r)
-        out.append(f'<path d="M{xa:.1f} {ya:.1f} A{r} {r} 0 0 1 {x1:.1f} {y1:.1f}" fill="none" stroke="{C["amber"]}" stroke-width="5"/>')
-        for k in range(11):
-            a = a0 - (a0 - a1) * k / 10
-            p1, p2 = pt(a, r), pt(a, r - (11 if k % 5 == 0 else 6))
-            out.append(f'<line x1="{p1[0]:.1f}" y1="{p1[1]:.1f}" x2="{p2[0]:.1f}" y2="{p2[1]:.1f}" stroke="#fff" stroke-width="1.6"/>')
-        an = a0 - (a0 - a1) * min(1, val / vmax)
-        # filled sweep from start to value, like an engine N1 arc
-        if val:
-            xs, ys = pt(a0, r - 16)
-            xe, ye = pt(an, r - 16)
-            large = 1 if (a0 - an) > 180 else 0
-            out.append(f'<path d="M{cx} {cy} L{xs:.1f} {ys:.1f} A{r-16} {r-16} 0 {large} 1 {xe:.1f} {ye:.1f} Z" fill="{col}" opacity=".18"/>')
-        nx, ny = pt(an, r - 4)
-        out.append(f'<line x1="{cx}" y1="{cy}" x2="{nx:.1f}" y2="{ny:.1f}" stroke="{col}" stroke-width="4" stroke-linecap="round">'
-                   f'<animateTransform attributeName="transform" type="rotate" from="{(an-a0):.1f} {cx} {cy}" to="0 {cx} {cy}" '
-                   f'dur="1.8s" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines="0.2 0.8 0.3 1"/></line>')
-        out.append(f'<circle cx="{cx}" cy="{cy}" r="5" fill="{col}"/>')
-        out.append(f'<rect x="{cx+4}" y="{cy+8}" width="70" height="30" fill="#000" stroke="#fff" stroke-width="1.6"/>')
-        out.append(t(cx + 66, cy + 30, val, 20, col, MONO, 700, "end"))
-        out.append(t(cx, cy + 64, label, 13, C["cyan"], MONO, 700, "middle"))
-        out.append(t(cx, cy + 80, unit, 11, C["dim"], MONO, 400, "middle"))
-        return "".join(out)
-
-    dials = [(s["merged"], 150, "MERGED", "goal 150", C["green"]),
-             (s["open"], 150, "IN REVIEW", "open PRs", C["white"]),
-             (s["contrib"], 150, "REPOS", "contributed to", C["white"]),
-             (s["commits"], 500, "COMMITS", "last 12 months", C["white"])]
-    for i, d in enumerate(dials):
-        b.append(dial(140 + i * 240, 106, *d))
-    y = 230
-    b.append(f'<line x1="40" y1="{y-14}" x2="{W-40}" y2="{y-14}" stroke="{C["line"]}" stroke-width="1.5"/>')
-    b.append(t(40, y + 8, "UPSTREAM LOG", 14, C["white"], MONO, 700))
-    b.append(t(W - 40, y + 8, "merged PRs · aero + robotics", 12, C["dim"], MONO, 400, "end"))
-    for i, (repo, name, what) in enumerate(UPSTREAM):
-        yy = y + 38 + i * 27
-        n = s["by_repo"].get(repo, 0)
-        b.append(t(40, yy, name, 15, C["green"], MONO, 700))
-        b.append(t(40 + (len(name) + 1) * 15 * CW, yy, "." * max(2, 15 - len(name)), 15, C["dim"]))
-        b.append(t(40 + 17 * 15 * CW, yy, what, 15, C["white"]))
-        if n:
-            b.append(t(W - 40, yy, f"×{n}", 15, C["cyan"], MONO, 700, "end"))
+# ---------------------------------------------------------------- contribution strike (game)
+def strike(s):
+    """A quadcopter sweeps the contribution graph and lasers every square that has contributions."""
+    cal = s["calendar"]
+    weeks = cal["weeks"]
+    cell, gap = 13, 3
+    W, H = 1000, 272
+    gx = (W - len(weeks) * (cell + gap)) / 2
+    gy, dur = 120, 14.0
+    b = [bezel(W, H)]
+    b.append(t(40, 50, "CONTRIBUTION STRIKE", 16, C["white"], MONO, 700))
+    b.append(t(W - 40, 50, f"{cal['totalContributions']} TARGETS · LAST 12 MONTHS", 12, C["dim"], MONO, 700, "end"))
+    lv = ["#121a2b", "#0f5132", "#178a4c", "#26c062", C["green"]]
+    mx = max([d["contributionCount"] for w in weeks for d in w["contributionDays"]] + [1])
+    t0, t1 = 0.04, 0.92  # fraction of the loop spent sweeping
+    for wi, w in enumerate(weeks):
+        x = gx + wi * (cell + gap)
+        hit = t0 + (t1 - t0) * (wi + 0.5) / len(weeks)
+        for d in w["contributionDays"]:
+            y = gy + d["weekday"] * (cell + gap) - 22
+            n = d["contributionCount"]
+            if not n:
+                b.append(f'<rect x="{x:.1f}" y="{y}" width="{cell}" height="{cell}" rx="2" fill="{lv[0]}"/>')
+                continue
+            col = lv[min(4, 1 + int(3 * n / mx))]
+            kt = f"0;{hit:.4f};{hit+0.006:.4f};{hit+0.03:.4f};0.97;1"
+            b.append(f'<rect x="{x:.1f}" y="{y}" width="{cell}" height="{cell}" rx="2" fill="{col}">'
+                     f'<animate attributeName="fill" dur="{dur}s" repeatCount="indefinite" keyTimes="{kt}" '
+                     f'values="{col};{col};{C["magenta"]};{lv[0]};{lv[0]};{col}"/></rect>')
+    # drone: top-view quad with spinning props and a laser
+    x0, x1 = gx - 30, gx + len(weeks) * (cell + gap) + 10
+    path = f"{x0} 0;{x0} 0;{x1} 0;{x1} 0"
+    prop = lambda cx, cy: (f'<g transform="translate({cx},{cy})"><circle r="9" fill="none" stroke="{C["dim"]}" stroke-width="1"/>'
+                           f'<path d="M-8 0H8" stroke="{C["white"]}" stroke-width="2"><animateTransform attributeName="transform" '
+                           f'type="rotate" from="0" to="360" dur="0.25s" repeatCount="indefinite"/></path></g>')
+    beam_h = 7 * (cell + gap) + 8
+    b.append(f'<g><animateTransform attributeName="transform" type="translate" values="{path}" '
+             f'keyTimes="0;{t0};{t1};1" dur="{dur}s" repeatCount="indefinite"/>'
+             f'<rect x="-1.5" y="{gy-28}" width="3" height="{beam_h}" fill="{C["magenta"]}" opacity=".75">'
+             f'<animate attributeName="opacity" values=".85;.25;.85" dur="0.18s" repeatCount="indefinite"/></rect>'
+             f'<g transform="translate(0,{gy-50})">'
+             f'<path d="M-13 -13L13 13M13 -13L-13 13" stroke="{C["white"]}" stroke-width="3"/>'
+             + prop(-13, -13) + prop(13, -13) + prop(-13, 13) + prop(13, 13) +
+             f'<rect x="-6" y="-6" width="12" height="12" rx="2" fill="{C["amber"]}" stroke="#000"/></g></g>')
+    b.append(t(40, H - 30, "fig. 2  every green square is a day I shipped something; the drone takes it out", 12, C["dim"]))
     b.append(glass(W, H))
-    write("eicas.svg", doc(W, H, "".join(b), ("mono", "monob"),
-                           title=f"{s['merged']} merged PRs including RocketPy, MAVSDK-Python, ublox-rs and ROS 2 docs"))
+    write("strike.svg", doc(W, H, "".join(b), ("mono", "monob"),
+                            title=f"Contribution graph game: a drone lasers {cal['totalContributions']} contributions"))
+
+
+# ---------------------------------------------------------------- control tower (interactive)
+TOWER = ROOT / "data" / "tower.json"
+VOTE_OPTIONS = [("AQUA7", "fly + dive drone"), ("KNOT4", "knot-tying swarm"),
+                ("MED712", "medical drone"), ("ROVER", "rover science rig")]
+
+
+def tower_data():
+    if TOWER.exists():
+        return json.loads(TOWER.read_text(encoding="utf-8"))
+    return {"votes": {}, "log": []}
+
+
+def tower():
+    d = tower_data()
+    W, H = 1000, 330
+    b = [bezel(W, H, "TOWER  ·  CLICK THE BUTTONS BELOW")]
+    # votes
+    b.append(t(40, 54, "NEXT BUILD  ·  VOTE", 16, C["white"], MONO, 700))
+    counts = collections.Counter(d["votes"].values())
+    total = sum(counts.values())
+    lead = max(counts.values()) if counts else 0
+    for i, (cs, what) in enumerate(VOTE_OPTIONS):
+        y = 92 + i * 50
+        n = counts.get(cs, 0)
+        frac = n / total if total else 0
+        col = C["magenta"] if n and n == lead else C["cyan"]
+        b.append(t(40, y, cs, 16, col, MONO, 700))
+        b.append(t(40, y + 18, what, 11, C["dim"]))
+        b.append(f'<rect x="170" y="{y-14}" width="300" height="18" fill="#121a2b" stroke="{C["line"]}"/>')
+        if n:
+            b.append(f'<rect x="170" y="{y-14}" width="{300*frac:.1f}" height="18" fill="{col}">'
+                     f'<animate attributeName="width" from="0" to="{300*frac:.1f}" dur="1.2s" fill="freeze"/></rect>')
+        b.append(t(482, y, f"{n}", 15, C["white"], MONO, 700))
+    b.append(t(40, H - 36, f"{total} VOTE{'S' if total != 1 else ''} · ONE PER PILOT", 11, C["dim"], MONO, 700))
+    # flight log
+    lx = 560
+    b.append(f'<line x1="530" y1="40" x2="530" y2="{H-40}" stroke="{C["line"]}" stroke-width="1.5"/>')
+    b.append(t(lx, 54, "FLIGHT LOG  ·  SIGNED BY", 16, C["white"], MONO, 700))
+    log = d["log"][-8:][::-1]
+    if not log:
+        b.append(t(lx, 92, "NO TRAFFIC YET. BE FIRST.", 15, C["amber"], MONO, 700))
+    for i, e in enumerate(log):
+        y = 92 + i * 26
+        b.append(t(lx, y, e["when"], 12, C["dim"]))
+        b.append(t(lx + 96, y, "@" + e["login"][:24], 15, C["green"] if i else C["magenta"], MONO, 700))
+    b.append(t(lx, H - 36, f"{len(d['log'])} PILOT{'S' if len(d['log']) != 1 else ''} LOGGED", 11, C["dim"], MONO, 700))
+    b.append(glass(W, H))
+    write("tower.svg", doc(W, H, "".join(b), ("mono", "monob"),
+                           title="Interactive: vote for the next build and sign the flight log"))
+
+
+def tower_event(title, login):
+    """Apply one issue to the tower data. Returns a reply line. Only fixed keywords are accepted."""
+    import re
+    if not re.fullmatch(r"[A-Za-z0-9-]{1,39}", login or ""):
+        return None
+    d = tower_data()
+    tt = (title or "").strip().lower()
+    reply = None
+    if tt.startswith("vote:"):
+        pick = tt[5:].strip().upper()
+        if pick in {cs for cs, _ in VOTE_OPTIONS}:
+            d["votes"][login] = pick
+            reply = f"Vote logged for **{pick}**, @{login}. Tower updated (one vote per pilot; voting again moves it)."
+    elif tt.startswith("logbook"):
+        d["log"] = [e for e in d["log"] if e["login"] != login]
+        d["log"].append({"login": login, "when": dt.datetime.now(dt.timezone.utc).strftime("%d %b").upper()})
+        d["log"] = d["log"][-200:]
+        reply = f"Welcome aboard, @{login}. You're in the flight log."
+    if reply:
+        TOWER.parent.mkdir(exist_ok=True)
+        TOWER.write_text(json.dumps(d, indent=1), encoding="utf-8", newline="\n")
+        tower()
+    return reply
 
 
 # ---------------------------------------------------------------- footer
@@ -369,5 +447,5 @@ def footer():
 
 if __name__ == "__main__":
     s = stats()
-    pfd(s); mcdu(s); strips(); eicas(s); footer()
-    print(json.dumps({k: v for k, v in s.items() if k != "by_repo"}), s["by_repo"])
+    pfd(s); neofetch(s); strips(); strike(s); tower(); footer()
+    print(json.dumps({k: v for k, v in s.items() if k not in ("by_repo", "calendar")}))
