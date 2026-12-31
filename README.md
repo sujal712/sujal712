@@ -1,47 +1,59 @@
-<!-- Header -->
+<!-- neofetch card: regenerated every 6 h by .github/workflows/neofetch.yml from live GitHub data -->
 <p align="center">
-  <img width="100%" src="https://capsule-render.vercel.app/api?type=waving&color=0:0b1d3a,50:123c69,100:38bdf8&height=210&section=header&text=Sujal%20Dharne&fontSize=56&fontColor=ffffff&fontAlignY=36&animation=fadeIn&desc=Aerospace%20%2B%20Mechanical%20Engineering%20%C2%B7%20Robotics&descSize=18&descAlignY=58" alt="Sujal Dharne" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./neofetch-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="./neofetch-light.svg" />
+    <img src="./neofetch-dark.svg" alt="sujal@sujal712 neofetch: Aerospace + Mechanical Engineering at UB, drones, rovers, robot arms" width="100%" />
+  </picture>
 </p>
 
 <p align="center">
-  <a href="https://github.com/sujal712">
-    <img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&weight=500&size=20&pause=1200&color=38BDF8&center=true&vCenter=true&width=640&lines=I+build+drones%2C+rovers+and+robot+arms.;CAD+%E2%86%92+sim+%E2%86%92+firmware+%E2%86%92+flight+test.;Open-source+contributor+in+Rust+%26+Python.;Student+%40+University+at+Buffalo." alt="Typing intro" />
-  </a>
+  <img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&weight=600&size=18&duration=2600&pause=900&color=7EE787&center=true&vCenter=true&width=720&lines=%24+arm+--throttle+0.42+%26%26+takeoff;%24+ros2+launch+xarm6+printfarm.launch.py;%24+cargo+build+--release+--target+thumbv7em-none-eabihf;%24+git+push+origin+main+%23+then+fly+it+anyway" alt="terminal typing" />
 </p>
 
 <p align="center">
-  <a href="https://www.linkedin.com/in/sujal-dharne"><img src="https://img.shields.io/badge/LinkedIn-sujal--dharne-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white" alt="LinkedIn" /></a>
-  <a href="https://www.acsu.buffalo.edu/~sujalsan/"><img src="https://img.shields.io/badge/Website-acsu.buffalo.edu-38BDF8?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Website" /></a>
-  <img src="https://komarev.com/ghpvc/?username=sujal712&style=for-the-badge&color=123c69&label=PROFILE+VIEWS" alt="Profile views" />
+  <a href="https://www.linkedin.com/in/sujal-dharne"><img src="https://img.shields.io/badge/ssh-linkedin-0A66C2?style=flat-square&logo=linkedin&logoColor=white" alt="LinkedIn" /></a>
+  <a href="https://www.acsu.buffalo.edu/~sujalsan/"><img src="https://img.shields.io/badge/curl-acsu.buffalo.edu%2F~sujalsan-161b22?style=flat-square&logo=gnubash&logoColor=7ee787" alt="Website" /></a>
+  <img src="https://komarev.com/ghpvc/?username=sujal712&style=flat-square&color=7ee787&label=packets+received" alt="Profile views" />
 </p>
 
----
+```rust
+// src/main.rs
+#[derive(Debug, Engineer)]
+struct Sujal {
+    school:   &'static str,      // "University at Buffalo"
+    major:    [&'static str; 2], // ["Aerospace Eng", "Mechanical Eng"] + minor("Robotics")
+    grad:     u16,               // 2029
+    roles:    Vec<Role>,         // A3M eVTOL team lead, URC rover science lead, DML tech, DREAM Lab lead
+    trophies: Vec<Hack>,         // Best Hardware Hack (UB Hacking '25), Space Exploration (StarkHacks '26)
+}
 
-### 🛰️ About me
+impl Sujal {
+    fn loop_forever(&mut self) -> ! {
+        loop { self.cad(); self.sim(); self.flash(); self.fly(); self.crash().learn(); }
+    }
+}
+```
 
-- 🎓 **B.S. Aerospace & Mechanical Engineering**, minor in Robotics, **University at Buffalo** (2029)
-- 🚁 **Team Lead**, UB A3M autonomous eVTOL team · 🪐 **Science Systems Lead**, Space Bulls (University Rover Challenge)
-- 🏭 Student technician in UB's Digital Manufacturing Lab · lead staff at the DREAM Lab (500+ students trained on printers and a 6-axis arm)
-- 🏆 **Best Hardware Hack**, UB Hacking 2025 ([DUSTR](https://github.com/sujal712/DUSTR-Domestic-Utility-Service-Task-Robot)) · **Space Exploration Winner**, StarkHacks 2026 (sudo Arms)
-- 🌱 Working toward **150 merged open-source PRs**, mostly Rust and Python tooling for robotics, CAD and embedded
+```console
+sujal@sujal712:~$ ls -l ~/hangar
+drwxr-xr-x  a3m-evtol/          # autonomous ducted-quad for A3M 2027: CAD, Gazebo, PX4 autonomy
+drwxr-xr-x  meddrone-x500v2/    # medical-transport drone on a Holybro X500 V2
+drwxr-xr-x  crazyflie-swarm/    # multi-drone shape flight + knot tying, CrazySim + Vicon
+drwxr-xr-x  aeroaqua/           # 7" drone that flies AND dives
+drwxr-xr-x  printfarm-cell/     # xArm 6 tending a Prusa rack, ROS 2 URDF
+drwxr-xr-x  ripesense/          # camera + spectral + gas sensor pod that grades fruit
+drwxr-xr-x  spark-v1/           # tiny coding robot for kids
+-rw-r--r--  DUSTR.md            # vacuum -> autonomous robot in 24 h, < $80  (public)
+sujal@sujal712:~$ echo $?        # most repos are private while in flight-test. ask me.
+0
+```
 
-### 🔧 What I'm building
-
-| Project | What it is | Stack |
-|---|---|---|
-| 🚁 **A3M inspection & medical drones** | Autonomous eVTOL builds for the A3M 2027 competition: CAD, Gazebo sim, autonomy | Python · PX4 · Gazebo · Fusion 360 |
-| 🐝 **Crazyflie swarm** | Multi-drone shape flights and knot tying with a planner, safety checks and sim | Python · cflib · CrazySim |
-| 🌊 **Fly + dive drone** | A 7" hybrid aerial-aquatic vehicle, from parameter sim to CAD | Python · CAD scripting |
-| 🦾 **Print-farm robot cell** | xArm 6 tending a rack of 3D printers, modelled in ROS 2 | ROS 2 · URDF |
-| 🍎 **RipeSense** | Camera + spectral + gas sensor pod on an xArm 6 that scores fruit ripeness | ESP32 · Python · ML |
-| 🤖 **Spark v1** | A small coding robot for kids | Fusion 360 · electronics |
-
-<sub>Most of these live in private repos while they're in progress. Ask me about any of them.</sub>
-
-### 🧰 Toolbox
-
+<details>
+<summary><b><code>$ cat /proc/toolchain</code></b></summary>
+<br />
 <p align="center">
-  <img src="https://skillicons.dev/icons?i=py,rust,cpp,c,ts,react,nextjs,arduino,raspberrypi,linux,docker,git,githubactions,matlab,blender&perline=15" alt="Skills" />
+  <img src="https://skillicons.dev/icons?i=py,rust,cpp,c,ts,react,nextjs,arduino,raspberrypi,linux,docker,git,githubactions,matlab,blender&perline=15&theme=dark" alt="Skills" />
 </p>
 <p align="center">
   <img src="https://img.shields.io/badge/ROS%202-22314E?style=flat-square&logo=ros&logoColor=white" alt="ROS 2" />
@@ -52,34 +64,37 @@
   <img src="https://img.shields.io/badge/Onshape-1F5BA9?style=flat-square&logo=onshape&logoColor=white" alt="Onshape" />
   <img src="https://img.shields.io/badge/KiCad-314CB0?style=flat-square&logo=kicad&logoColor=white" alt="KiCad" />
   <img src="https://img.shields.io/badge/Ansys-FFB71B?style=flat-square&logo=ansys&logoColor=black" alt="Ansys" />
-  <img src="https://img.shields.io/badge/3D%20printing-SLA%20%C2%B7%20SLS%20%C2%B7%20FDM-38BDF8?style=flat-square&logo=prusa3d&logoColor=white" alt="3D printing" />
+  <img src="https://img.shields.io/badge/fab-SLA%20%C2%B7%20SLS%20%C2%B7%20FDM-7ee787?style=flat-square&logo=prusa3d&logoColor=black" alt="3D printing" />
 </p>
+</details>
 
-### 🌍 Open source
+### `$ git log --author=sujal712 --oneline | upstream`
 
 <p align="center">
-  <a href="https://github.com/search?q=author%3Asujal712+is%3Apr+is%3Amerged&type=pullrequests"><img src="https://img.shields.io/github/issues-search?query=author%3Asujal712%20is%3Apr%20is%3Amerged&label=merged%20PRs&style=for-the-badge&color=22c55e&logo=git-merge&logoColor=white" alt="Merged PRs" /></a>
-  <a href="https://github.com/search?q=author%3Asujal712+is%3Apr+is%3Aopen&type=pullrequests"><img src="https://img.shields.io/github/issues-search?query=author%3Asujal712%20is%3Apr%20is%3Aopen&label=open%20PRs&style=for-the-badge&color=38bdf8&logo=github&logoColor=white" alt="Open PRs" /></a>
+  <a href="https://github.com/search?q=author%3Asujal712+is%3Apr+is%3Amerged&type=pullrequests"><img src="https://img.shields.io/github/issues-search?query=author%3Asujal712%20is%3Apr%20is%3Amerged&label=merged&style=for-the-badge&color=7ee787&labelColor=161b22&logo=git&logoColor=7ee787" alt="Merged PRs" /></a>
+  <a href="https://github.com/search?q=author%3Asujal712+is%3Apr+is%3Aopen&type=pullrequests"><img src="https://img.shields.io/github/issues-search?query=author%3Asujal712%20is%3Apr%20is%3Aopen&label=in%20review&style=for-the-badge&color=ffa657&labelColor=161b22&logo=github&logoColor=ffa657" alt="Open PRs" /></a>
+  <img src="https://img.shields.io/badge/target-150%20merged-a5d6ff?style=for-the-badge&labelColor=161b22" alt="Target 150" />
 </p>
 
-I contribute fixes and features to tools I use: Rust crates for embedded, GNSS and parsing, Python CAD and robotics libraries, and JS/TS web tooling.
+<p align="center"><sub>Patches to Rust crates for GNSS, Modbus, serial and embedded; Python CAD, IK and robotics libs; JS/TS web tooling.</sub></p>
 
-### 📊 Stats
+### `$ watch -n 43200 ./telemetry.sh`
 
 <p align="center">
-  <img height="165" src="./profile-summary-card-output/tokyonight/3-stats.svg" alt="GitHub stats" />
-  <img height="165" src="https://streak-stats.demolab.com?user=sujal712&hide_border=true&theme=tokyonight&background=0b1d3a&ring=38bdf8&fire=38bdf8&currStreakLabel=38bdf8" alt="GitHub streak" />
+  <img height="165" src="./profile-summary-card-output/github_dark/3-stats.svg" alt="GitHub stats" />
+  <img height="165" src="https://streak-stats.demolab.com?user=sujal712&hide_border=true&background=0d1117&ring=7ee787&fire=ffa657&currStreakLabel=7ee787&sideLabels=a5d6ff&dates=8b949e&stroke=30363d&currStreakNum=c9d1d9&sideNums=c9d1d9" alt="GitHub streak" />
 </p>
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/sujal712/sujal712/output/github-snake-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/sujal712/sujal712/output/github-snake.svg" />
-    <img alt="Contribution snake" src="https://raw.githubusercontent.com/sujal712/sujal712/output/github-snake.svg" />
+    <img alt="fig. 1: contribution graph being eaten by a snake" src="https://raw.githubusercontent.com/sujal712/sujal712/output/github-snake.svg" />
   </picture>
 </p>
 
-<!-- Footer -->
-<p align="center">
-  <img width="100%" src="https://capsule-render.vercel.app/api?type=waving&color=0:38bdf8,50:123c69,100:0b1d3a&height=110&section=footer" alt="" />
-</p>
+```console
+sujal@sujal712:~$ exit
+logout
+Connection to sujal712 closed. Disarming motors...
+```
