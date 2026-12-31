@@ -3,7 +3,7 @@
   "round": 1,
   "delivered": 0,
   "pilots": {},
-  "last": "",
+  "last": "@sujal712 moved down.",
   "walls": [
    [
     0,
@@ -48,14 +48,16 @@
   ],
   "pos": [
    0,
-   0
+   1
   ],
   "pad": [
    9,
    3
   ],
-  "moves": 0,
-  "crew": []
+  "moves": 1,
+  "crew": [
+   "sujal712"
+  ]
  },
  "ttt": {
   "board": [
