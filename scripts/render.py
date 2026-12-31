@@ -637,8 +637,6 @@ def _new_map(seed):
 
 
 def games_data():
-    if GAMES.exists():
-        return json.loads(GAMES.read_text(encoding="utf-8"))
     return {"drone": {"round": 1, "delivered": 0, "pilots": {}, "last": "", **_new_map(1)},
             "ttt": {"board": [""] * 9, "humans": 0, "bot": 0, "draws": 0, "players": [], "last": ""}}
 
@@ -725,7 +723,7 @@ def drone_game():
     W, H = 1000, 450
     b = [bezel(W, H)]
     b.append(heading(40, 54, "Drone delivery", 20))
-    b.append(t(40, 92, "Everyone flies the same drone. Land it on the pad.", 14, C["dim"], SANS))
+    b.append(t(40, 92, "Click to play in your browser.", 14, C["dim"], SANS))
     cs, gx, gy = 50, 40, 118
     for yy in range(GH_):
         for xx in range(GW):
@@ -747,22 +745,13 @@ def drone_game():
              f'<path d="M{dx_-10} {dy_-10}L{dx_+10} {dy_+10}M{dx_+10} {dy_-10}L{dx_-10} {dy_+10}" stroke="{C["white"]}" stroke-width="3"/>'
              + prop(dx_ - 10, dy_ - 10) + prop(dx_ + 10, dy_ - 10) + prop(dx_ - 10, dy_ + 10) + prop(dx_ + 10, dy_ + 10)
              + f'<rect x="{dx_-6}" y="{dy_-6}" width="12" height="12" rx="2" fill="{C["red2"]}"/></g>')
-    # side panel
     sx = 590
-    b.append(t(sx, 140, f"{d['delivered']}", 44, C["red2"], SANS, 800))
-    b.append(t(sx + 12 + len(str(d['delivered'])) * 30, 140, "deliveries", 15, C["dim"], SANS, 600))
-    b.append(t(sx, 172, f"Round {d['round']}  ·  {d['moves']} moves so far", 13, C["dim"], MONO, 700))
-    if d.get("last"):
-        b.append(t(sx, 204, d["last"][:46], 13, C["white"], SANS))
-    b.append(t(sx, 248, "TOP PILOTS", 11, C["dim"], MONO, 700, extra='letter-spacing="1.5"'))
-    top = sorted(d["pilots"].items(), key=lambda kv: -kv[1])[:5]
-    if not top:
-        b.append(t(sx, 274, "No deliveries yet.", 14, C["dim"], SANS))
-    for i, (p, n) in enumerate(top):
-        b.append(t(sx, 274 + i * 22, f"@{p[:22]}", 14, C["white"], MONO, 700))
-        b.append(t(W - 40, 274 + i * 22, n, 14, C["red2"], MONO, 700, "end"))
+    b.append(f'<rect x="{sx}" y="128" width="150" height="46" rx="10" fill="{C["red"]}"/>' + t(sx + 75, 157, "▶  Play now", 17, C["white"], SANS, 800, "middle"))
+    for i, ln in enumerate(("Fly to the H pad as many times", "as you can in 60 seconds.", "", "Arrow keys, WASD, swipe or tap.",
+                            "Opens in your browser. No sign-in.")):
+        b.append(t(sx, 214 + i * 24, ln, 15, C["dim"] if i > 2 else C["white"], SANS))
     write("drone.svg", doc(W, H, "".join(b), ("mono", "sans"),
-                           title=f"Shared drone delivery game: {d['delivered']} deliveries so far"))
+                           title="Drone delivery game: click to play"))
 
 
 def ttt_game():
@@ -770,8 +759,8 @@ def ttt_game():
     W, H = 1000, 330
     b = [bezel(W, H)]
     b.append(heading(40, 54, "Tic-tac-toe vs Autopilot", 20))
-    b.append(t(40, 92, "You are X. Click a square number below; the Autopilot answers right away.", 14, C["dim"], SANS))
-    board = g["board"]
+    b.append(t(40, 92, "You are X. Click to play in your browser.", 14, C["dim"], SANS))
+    board = ["X", "", "O", "", "X", "", "", "", "O"]
     cs, bx, by = 66, 40, 112
     for i in range(9):
         x, y = bx + (i % 3) * cs, by + (i // 3) * cs
@@ -785,15 +774,11 @@ def ttt_game():
         else:
             b.append(t(cx, cy + 7, i + 1, 20, C["dim"], MONO, 700, "middle", 'opacity=".5"'))
     sx = 330
-    for i, (lab, key, col) in enumerate((("Humans", "humans", C["white"]), ("Autopilot", "bot", C["red2"]), ("Draws", "draws", C["dim"]))):
-        x = sx + i * 160
-        b.append(t(x, 160, g[key], 44, col, SANS, 800))
-        b.append(t(x, 184, lab.upper(), 11, C["dim"], MONO, 700, extra='letter-spacing="1.5"'))
-    if g.get("last"):
-        b.append(t(sx, 232, g["last"][:60], 14, C["white"], SANS))
-    b.append(t(sx, 262, f"{len(g['players'])} people have played", 12, C["dim"], MONO, 700))
+    b.append(f'<rect x="{sx}" y="128" width="150" height="46" rx="10" fill="{C["red"]}"/>' + t(sx + 75, 157, "▶  Play now", 17, C["white"], SANS, 800, "middle"))
+    b.append(t(sx, 214, "Click a square. The Autopilot answers instantly.", 15, C["white"], SANS))
+    b.append(t(sx, 238, "It never misses a win or a block, but it can be beaten.", 15, C["dim"], SANS))
     write("ttt.svg", doc(W, H, "".join(b), ("mono", "sans"),
-                         title=f"Tic-tac-toe vs Autopilot: humans {g['humans']}, autopilot {g['bot']}, draws {g['draws']}"))
+                         title="Tic-tac-toe vs Autopilot: click to play"))
 
 
 def game_event(title, login):
@@ -828,5 +813,5 @@ def footer(s):
 
 if __name__ == "__main__":
     s = stats()
-    header(s); room(s); neofetch(s); episodes(); strike(s); tower(); drone_game(); ttt_game(); footer(s)
+    header(s); room(s); neofetch(s); episodes(); strike(s); drone_game(); ttt_game(); footer(s)
     print(json.dumps({k: v for k, v in s.items() if k not in ("by_repo", "calendar")}))

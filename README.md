@@ -12,28 +12,9 @@
 
 <p align="center"><img src="./episodes.svg" width="100%" alt="In progress: MedDrone, A3M inspection drone, knot-tying swarm, AeroAqua. Shipped: sudo Arms, DUSTR, RipeSense, SMTA finalist." /></p>
 
-<p align="center"><img src="./tower.svg" width="100%" alt="Votes for my next build and a list of visitors who signed in" /></p>
+<p align="center"><a href="https://sujal712.github.io/sujal712/play/#drone-game"><img src="./drone.svg" width="100%" alt="Drone delivery game: click to play in your browser" /></a></p>
 
-<p align="center">Which one should I work on next? Click to vote, then press <b>Create</b>. A bot counts it.<br/>
-  <a href="https://github.com/sujal712/sujal712/issues/new?title=vote%3A+AQUA7&body=Press+Create+to+vote.+A+bot+counts+it+and+closes+this+issue."><img src="https://img.shields.io/badge/AQUA7-b20000?style=flat-square&labelColor=121626" alt="Vote AQUA7" /></a> <a href="https://github.com/sujal712/sujal712/issues/new?title=vote%3A+KNOT4&body=Press+Create+to+vote.+A+bot+counts+it+and+closes+this+issue."><img src="https://img.shields.io/badge/KNOT4-b20000?style=flat-square&labelColor=121626" alt="Vote KNOT4" /></a> <a href="https://github.com/sujal712/sujal712/issues/new?title=vote%3A+MED712&body=Press+Create+to+vote.+A+bot+counts+it+and+closes+this+issue."><img src="https://img.shields.io/badge/MED712-b20000?style=flat-square&labelColor=121626" alt="Vote MED712" /></a> <a href="https://github.com/sujal712/sujal712/issues/new?title=vote%3A+ROVER&body=Press+Create+to+vote.+A+bot+counts+it+and+closes+this+issue."><img src="https://img.shields.io/badge/ROVER-b20000?style=flat-square&labelColor=121626" alt="Vote ROVER" /></a>
-  &nbsp;or&nbsp; <a href="https://github.com/sujal712/sujal712/issues/new?title=logbook%3A+sign&body=Press+Create+to+sign.+A+bot+adds+your+username+and+closes+this+issue.">sign the log</a>
-</p>
-
-<p align="center"><img src="./drone.svg" width="100%" alt="Shared drone delivery game on a city grid" /></p>
-
-<p align="center"><a href="https://github.com/sujal712/sujal712/issues/new?title=drone%3A+up&body=Press+Create.+A+bot+makes+the+move%2C+replies+and+closes+this+issue."><img src="https://img.shields.io/badge/%E2%86%91_UP-b20000?style=for-the-badge&labelColor=121626" alt="Fly up" /></a><br/><a href="https://github.com/sujal712/sujal712/issues/new?title=drone%3A+left&body=Press+Create.+A+bot+makes+the+move%2C+replies+and+closes+this+issue."><img src="https://img.shields.io/badge/%E2%86%90_LEFT-b20000?style=for-the-badge&labelColor=121626" alt="Fly left" /></a> <a href="https://github.com/sujal712/sujal712/issues/new?title=drone%3A+right&body=Press+Create.+A+bot+makes+the+move%2C+replies+and+closes+this+issue."><img src="https://img.shields.io/badge/RIGHT_%E2%86%92-b20000?style=for-the-badge&labelColor=121626" alt="Fly right" /></a><br/><a href="https://github.com/sujal712/sujal712/issues/new?title=drone%3A+down&body=Press+Create.+A+bot+makes+the+move%2C+replies+and+closes+this+issue."><img src="https://img.shields.io/badge/%E2%86%93_DOWN-b20000?style=for-the-badge&labelColor=121626" alt="Fly down" /></a></p>
-<p align="center"><sub>Each click opens a ready-made issue; press <b>Create</b> and a bot moves the drone within about a minute. Everyone who helps on a delivery gets a point.</sub></p>
-
-<p align="center"><img src="./ttt.svg" width="100%" alt="Tic-tac-toe against the Autopilot bot" /></p>
-
-<p align="center"><a href="https://github.com/sujal712/sujal712/issues/new?title=ttt%3A+1&body=Press+Create.+A+bot+makes+the+move%2C+replies+and+closes+this+issue."><img src="https://img.shields.io/badge/1-b20000?style=for-the-badge&labelColor=121626" alt="Square 1" /></a>
-<a href="https://github.com/sujal712/sujal712/issues/new?title=ttt%3A+2&body=Press+Create.+A+bot+makes+the+move%2C+replies+and+closes+this+issue."><img src="https://img.shields.io/badge/2-b20000?style=for-the-badge&labelColor=121626" alt="Square 2" /></a>
-<a href="https://github.com/sujal712/sujal712/issues/new?title=ttt%3A+3&body=Press+Create.+A+bot+makes+the+move%2C+replies+and+closes+this+issue."><img src="https://img.shields.io/badge/3-b20000?style=for-the-badge&labelColor=121626" alt="Square 3" /></a><br/><a href="https://github.com/sujal712/sujal712/issues/new?title=ttt%3A+4&body=Press+Create.+A+bot+makes+the+move%2C+replies+and+closes+this+issue."><img src="https://img.shields.io/badge/4-b20000?style=for-the-badge&labelColor=121626" alt="Square 4" /></a>
-<a href="https://github.com/sujal712/sujal712/issues/new?title=ttt%3A+5&body=Press+Create.+A+bot+makes+the+move%2C+replies+and+closes+this+issue."><img src="https://img.shields.io/badge/5-b20000?style=for-the-badge&labelColor=121626" alt="Square 5" /></a>
-<a href="https://github.com/sujal712/sujal712/issues/new?title=ttt%3A+6&body=Press+Create.+A+bot+makes+the+move%2C+replies+and+closes+this+issue."><img src="https://img.shields.io/badge/6-b20000?style=for-the-badge&labelColor=121626" alt="Square 6" /></a><br/><a href="https://github.com/sujal712/sujal712/issues/new?title=ttt%3A+7&body=Press+Create.+A+bot+makes+the+move%2C+replies+and+closes+this+issue."><img src="https://img.shields.io/badge/7-b20000?style=for-the-badge&labelColor=121626" alt="Square 7" /></a>
-<a href="https://github.com/sujal712/sujal712/issues/new?title=ttt%3A+8&body=Press+Create.+A+bot+makes+the+move%2C+replies+and+closes+this+issue."><img src="https://img.shields.io/badge/8-b20000?style=for-the-badge&labelColor=121626" alt="Square 8" /></a>
-<a href="https://github.com/sujal712/sujal712/issues/new?title=ttt%3A+9&body=Press+Create.+A+bot+makes+the+move%2C+replies+and+closes+this+issue."><img src="https://img.shields.io/badge/9-b20000?style=for-the-badge&labelColor=121626" alt="Square 9" /></a></p>
-<p align="center"><sub>Pick a square, press <b>Create</b>, and the Autopilot plays back.</sub></p>
+<p align="center"><a href="https://sujal712.github.io/sujal712/play/#ttt-game"><img src="./ttt.svg" width="100%" alt="Tic-tac-toe against the Autopilot: click to play in your browser" /></a></p>
 
 <p align="center"><img src="./strike.svg" width="100%" alt="Contribution graph for the last 12 months, swept by a small drone" /></p>
 

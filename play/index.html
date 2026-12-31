@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Play · Sujal Dharne</title>
+<style>
+@font-face{font-family:Inter;font-weight:100 900;src:url(../fonts/Inter-var.woff2) format('woff2')}
+@font-face{font-family:'JetBrains Mono';font-weight:100 800;src:url(../fonts/JetBrainsMono-var.woff2) format('woff2')}
+:root{--bg:#121626;--panel:#171c2e;--line:#2b3250;--white:#f2f3f7;--dim:#8d93a8;--red:#b20000;--red2:#ff5a5a;--green:#22c55e;--amber:#f4b740}
+*{box-sizing:border-box}
+body{margin:0;overflow-x:hidden;background:#0d101c;color:var(--white);font:16px/1.5 Inter,'Segoe UI',sans-serif}
+main{max-width:960px;margin:0 auto;padding:28px 16px 60px}
+a{color:var(--red2)}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+h1{font-size:28px;font-weight:800;margin:0;letter-spacing:-.5px}
+h2{font-size:20px;font-weight:800;text-transform:uppercase;margin:0 0 4px}
+h2::after{content:"";display:block;width:44px;height:4px;background:var(--red);margin-top:8px}
+.card{background:var(--bg);border:1.5px solid var(--line);border-radius:16px;padding:24px;margin-top:22px}
+.sub{color:var(--dim);margin:10px 0 16px;font-size:15px}
+.mono{font-family:'JetBrains Mono',Consolas,monospace}
+.row{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
+#grid{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;width:min(100%,520px);touch-action:none}
+.cell{aspect-ratio:1;border-radius:6px;background:var(--panel);position:relative}
+.bld{background:#2d3555}
+.bld::before,.bld::after{content:"";position:absolute;width:12%;height:12%;background:var(--amber);opacity:.65;left:28%;top:40%}
+.bld::after{left:58%;top:62%;opacity:.45}
+.pad{box-shadow:inset 0 0 0 3px var(--green)}
+.pad::before{content:"H";position:absolute;inset:0;display:grid;place-items:center;color:var(--green);font-weight:800}
+#drone{position:absolute;left:0;top:0;transition:transform .12s ease-out;pointer-events:none}
+.board-wrap{position:relative;width:min(100%,520px)}
+.side{flex:1;min-width:0}
+.row>*{max-width:100%}
+@media(max-width:420px){#ttt{grid-template-columns:repeat(3,72px)}#ttt button{height:72px}}
+.big{font-size:44px;font-weight:800;color:var(--red2);line-height:1}
+.lab{font:700 11px 'JetBrains Mono',monospace;letter-spacing:1.5px;color:var(--dim);text-transform:uppercase}
+.stats{display:flex;gap:28px;margin-bottom:18px}
+button{font:700 14px Inter,sans-serif;color:var(--white);background:var(--panel);border:1.5px solid var(--line);border-radius:10px;padding:10px 16px;cursor:pointer}
+button:hover{border-color:var(--red2)}
+button.go{background:var(--red);border-color:var(--red)}
+.pad-keys{display:grid;grid-template-columns:repeat(3,56px);gap:6px;margin-top:16px}
+.pad-keys button{padding:12px 0}
+#msg,#tmsg{min-height:24px;margin-top:12px;color:var(--white)}
+#ttt{display:grid;grid-template-columns:repeat(3,88px);gap:8px}
+#ttt button{height:88px;font-size:40px;font-weight:800;padding:0}
+#ttt button.o{color:var(--red2)}
+#ttt button.win{border-color:var(--green)}
+footer{color:var(--dim);font-size:13px;margin-top:28px}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1>Two small games</h1>
+    <a href="https://github.com/sujal712">← back to the profile</a>
+  </div>
+
+  <section class="card" id="drone-game">
+    <h2>Drone delivery</h2>
+    <p class="sub">Fly the drone to the <b style="color:var(--green)">H</b> pad. Each landing is a delivery and a new map. You get 60 seconds, starting with your first move.
+      <span class="mono">Arrow keys / WASD</span>, swipe, or the buttons.</p>
+    <div class="row">
+      <div class="board-wrap"><div id="grid"></div><svg id="drone" viewBox="-20 -20 40 40">
+        <path d="M-10-10L10 10M10-10L-10 10" stroke="#f2f3f7" stroke-width="3"/>
+        <g fill="none" stroke="#8d93a8"><circle cx="-10" cy="-10" r="7"/><circle cx="10" cy="-10" r="7"/><circle cx="-10" cy="10" r="7"/><circle cx="10" cy="10" r="7"/></g>
+        <rect x="-6" y="-6" width="12" height="12" rx="2" fill="#ff5a5a"/></svg></div>
+      <div class="side">
+        <div class="stats">
+          <div><div class="big" id="score">0</div><div class="lab">deliveries</div></div>
+          <div><div class="big" id="time" style="color:var(--white)">60</div><div class="lab">seconds</div></div>
+          <div><div class="big" id="best" style="color:var(--dim)">0</div><div class="lab">your best</div></div>
+        </div>
+        <button class="go" id="start">Start</button>
+        <div class="pad-keys">
+          <span></span><button data-d="up" aria-label="up">↑</button><span></span>
+          <button data-d="left" aria-label="left">←</button><button data-d="down" aria-label="down">↓</button><button data-d="right" aria-label="right">→</button>
+        </div>
+        <div id="msg"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" id="ttt-game">
+    <h2>Tic-tac-toe vs Autopilot</h2>
+    <p class="sub">You are X. The Autopilot never misses a win or a block, but it can be beaten.</p>
+    <div class="row">
+      <div id="ttt"></div>
+      <div class="side">
+        <div class="stats">
+          <div><div class="big" id="tw" style="color:var(--white)">0</div><div class="lab">you</div></div>
+          <div><div class="big" id="tl">0</div><div class="lab">autopilot</div></div>
+          <div><div class="big" id="td" style="color:var(--dim)">0</div><div class="lab">draws</div></div>
+        </div>
+        <button id="again">New board</button>
+        <div id="tmsg"></div>
+      </div>
+    </div>
+  </section>
+  <footer>Scores are kept in your browser only. Made by Sujal Dharne, University at Buffalo.</footer>
+</main>
+<script>
+const store = {get(k){try{return +localStorage.getItem(k)||0}catch(e){return 0}}, set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+
+// ---------- drone delivery
+const W=10,H=6, grid=document.getElementById('grid'), drone=document.getElementById('drone');
+const $=id=>document.getElementById(id);
+let map, pos, running=false, score=0, left=60, timer;
+for(let i=0;i<W*H;i++){const c=document.createElement('div');c.className='cell';grid.appendChild(c)}
+function newMap(){
+  for(;;){
+    const walls=new Set(); for(let i=0;i<13;i++) walls.add((Math.random()*W|0)+','+(Math.random()*H|0));
+    const s=[0,Math.random()*H|0], p=[W-1-(Math.random()*2|0),Math.random()*H|0];
+    walls.delete(s+''); walls.delete(p+'');
+    const seen=new Set([s+'']), todo=[s];
+    while(todo.length){const [x,y]=todo.pop();for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const n=[x+dx,y+dy],k=n+'';
+      if(n[0]>=0&&n[0]<W&&n[1]>=0&&n[1]<H&&!walls.has(k)&&!seen.has(k)){seen.add(k);todo.push(n)}}}
+    if(seen.has(p+'')&&Math.abs(p[0]-s[0])+Math.abs(p[1]-s[1])>=7) return {walls,start:s,pad:p};
+  }
+}
+function draw(){
+  [...grid.children].forEach((c,i)=>{const k=(i%W)+','+(i/W|0);c.className='cell'+(map.walls.has(k)?' bld':'')+(k===map.pad+''?' pad':'')});
+  const c=grid.children[pos[1]*W+pos[0]];
+  drone.style.width=drone.style.height=c.offsetWidth+'px';
+  drone.style.transform=`translate(${c.offsetLeft}px, ${c.offsetTop}px)`;
+}
+function load(){map=newMap();pos=[...map.start];draw()}
+function move(d){
+  if(!running) start();
+  const [dx,dy]={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[d], n=[pos[0]+dx,pos[1]+dy];
+  if(n[0]<0||n[0]>=W||n[1]<0||n[1]>=H||map.walls.has(n+'')){$('msg').textContent='Blocked.';return}
+  $('msg').textContent=''; pos=n; draw();
+  if(n+''===map.pad+''){score++;$('score').textContent=score;$('msg').textContent='Delivered! New map.';load()}
+}
+function start(){
+  score=0;left=60;running=true;$('score').textContent=0;$('time').textContent=60;$('msg').textContent='';load();
+  $('start').textContent='Restart';clearInterval(timer);
+  timer=setInterval(()=>{left--;$('time').textContent=left;if(left<=0){clearInterval(timer);running=false;
+    const best=Math.max(score,store.get('best'));store.set('best',best);$('best').textContent=best;
+    $('msg').textContent=`Time! ${score} deliver${score===1?'y':'ies'}.`+(score&&score===best?' New best.':'')}},1000);
+}
+$('start').onclick=start;
+document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>move(b.dataset.d));
+addEventListener('keydown',e=>{const d={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',s:'down',a:'left',d:'right'}[e.key];
+  if(d){e.preventDefault();move(d)}});
+let t0; grid.addEventListener('touchstart',e=>{t0=e.touches[0]},{passive:true});
+grid.addEventListener('touchend',e=>{if(!t0)return;const t=e.changedTouches[0],dx=t.clientX-t0.clientX,dy=t.clientY-t0.clientY;
+  if(Math.max(Math.abs(dx),Math.abs(dy))>20) move(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up'));t0=null});
+addEventListener('resize',()=>map&&draw());
+$('best').textContent=store.get('best'); load();
+
+// ---------- tic-tac-toe
+const L=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]], tb=$('ttt');
+let b, over, score3={w:store.get('tw'),l:store.get('tl'),d:store.get('td')};
+const cells=[...Array(9)].map((_,i)=>{const x=document.createElement('button');x.setAttribute('aria-label','square '+(i+1));x.onclick=()=>play(i);tb.appendChild(x);return x});
+function winner(){for(const l of L){if(b[l[0]]&&b[l[0]]===b[l[1]]&&b[l[1]]===b[l[2]])return l}return null}
+function bot(){for(const m of ['O','X'])for(const l of L){const v=l.map(i=>b[i]);if(v.filter(x=>x===m).length===2&&v.includes(''))return l[v.indexOf('')]}
+  for(const i of [4,0,2,6,8,1,3,5,7]) if(!b[i]) return i}
+function render(line){cells.forEach((c,i)=>{c.textContent=b[i];c.className=(b[i]==='O'?'o':'')+(line&&line.includes(i)?' win':'')});
+  $('tw').textContent=score3.w;$('tl').textContent=score3.l;$('td').textContent=score3.d}
+function finish(who,line){over=true;score3[who]++;store.set('t'+who,score3[who]);
+  $('tmsg').textContent={w:'You beat the Autopilot!',l:'Autopilot wins this one.',d:'Draw.'}[who];render(line)}
+function play(i){
+  if(over||b[i])return; b[i]='X'; let w=winner(); if(w) return finish('w',w);
+  if(!b.includes('')) return finish('d');
+  b[bot()]='O'; w=winner(); if(w) return finish('l',w);
+  if(!b.includes('')) return finish('d'); render();
+}
+function reset(){b=Array(9).fill('');over=false;$('tmsg').textContent='Your move.';render()}
+$('again').onclick=reset; reset();
+</script>
+</body>
+</html>
