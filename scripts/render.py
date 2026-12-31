@@ -123,22 +123,20 @@ def pfd(s):
     x = 42
     b.append(t(x, 62, "CALLSIGN", 13, C["cyan"], MONO, 700, extra='letter-spacing="2"'))
     b.append(t(x, 118, "SUJAL DHARNE", 54, C["white"], SANS, 700))
-    b.append(t(x, 146, f"REG SD-712   ·   UPLINK github.com/{USER}", 13, C["dim"], MONO))
+    b.append(t(x, 146, f"github.com/{USER}   ·   Buffalo, NY", 13, C["dim"], MONO))
     cx = x
     for m in ("AERO ENG", "MECH ENG", "ROBOTICS"):
         s_, w = boxed(cx, 190, m, 16, C["green"])
         b.append(s_)
         cx += w + 12
-    b.append(t(x, 238, "FPLN", 13, C["cyan"], MONO, 700))
-    b.append(t(x + 52, 238, "KBUF → RELLIS (A3M '27) → AIAA PAPER", 15, C["magenta"], MONO, 700))
-    b.append(f'<path d="M{x+52} 250 H{x+412}" stroke="{C["magenta"]}" stroke-width="2" stroke-dasharray="10 6"/>')
+    b.append(t(x, 238, "NOW", 13, C["cyan"], MONO, 700))
+    b.append(t(x + 52, 238, "Crazyflie knot-tying paper · A3M 2027 build", 15, C["magenta"], MONO, 700))
     b.append(t(x, 284, "BASE", 13, C["cyan"], MONO, 700))
     b.append(t(x + 52, 284, "University at Buffalo  ·  class of 2029", 15, C["white"], MONO))
     b.append(t(x, 314, "ROLE", 13, C["cyan"], MONO, 700))
     b.append(t(x + 52, 314, "A3M eVTOL team lead  ·  URC rover science lead", 15, C["white"], MONO))
-    b.append(f'<rect x="{x}" y="340" width="452" height="30" fill="none" stroke="{C["amber"]}" stroke-width="1.6"/>')
-    b.append(t(x + 10, 361, "CAUTION", 14, C["amber"], MONO, 700, extra='class="blink"'))
-    b.append(t(x + 92, 361, "MAY ATTEMPT TO FLY ANYTHING", 14, C["amber"], MONO, 700))
+    b.append(t(x, 344, "LABS", 13, C["cyan"], MONO, 700))
+    b.append(t(x + 52, 344, "Digital Manufacturing Lab tech  ·  DREAM Lab lead", 15, C["white"], MONO))
 
     acx, acy, R = 772, 206, 118
     b.append(f'<clipPath id="adi"><circle cx="{acx}" cy="{acy}" r="{R}"/></clipPath>')
@@ -197,9 +195,9 @@ def pfd(s):
         out.append(t(x + w / 2, y0 - 8, label, 12, C["cyan"], MONO, 700, "middle"))
         return "".join(out)
 
-    b.append(tape(588, s["merged"], "MRG PR", True))
-    b.append(tape(904, s["commits"], "CMT/1Y", False))
-    b.append(t(772, 372, f"{s['contrib']} REPOS CONTRIBUTED  ·  SYNC {s['synced']}", 12, C["dim"], MONO, 400, "middle"))
+    b.append(tape(588, s["merged"], "MERGED", True))
+    b.append(tape(904, s["commits"], "COMMITS", False))
+    b.append(t(772, 372, f"contributed to {s['contrib']} repositories", 12, C["dim"], MONO, 400, "middle"))
     b.append(glass(W, H))
     write("pfd.svg", doc(W, H, "".join(b), ("mono", "monob", "sansb"),
                          title="Sujal Dharne: Aerospace + Mechanical Engineering, robotics. University at Buffalo 2029."))
@@ -245,7 +243,7 @@ def neofetch(s):
             ("Uptime", s["uptime"].lower() + " on GitHub"), ("Shell", "python, rust, c++, ts"),
             ("Hardware", "ESP32, Pixhawk, Crazyflie"), ("CAD", "Fusion, SolidWorks, KiCad"),
             ("Missions", "A3M eVTOL lead, URC rover"), ("Upstream", up),
-            ("PRs", f"{s['merged']} merged, {s['open']} in review"), ("Trophies", "Best HW Hack '25, StarkHacks '26")]
+            ("Trophies", "Best HW Hack '25, StarkHacks '26")]
     tx, y, Wd = 430, 74, 52
     b.append(f'<text font-family="{MONO}" font-size="14" fill="{C["white"]}" xml:space="preserve">')
     b.append(f'<tspan x="{tx}" y="{y}" fill="{C["green"]}" font-weight="700">sujal@{USER}</tspan>')
@@ -318,8 +316,8 @@ def strike(s):
     gx = (W - len(weeks) * (cell + gap)) / 2
     gy, dur = 120, 14.0
     b = [bezel(W, H)]
-    b.append(t(40, 50, "CONTRIBUTION STRIKE", 16, C["white"], MONO, 700))
-    b.append(t(W - 40, 50, f"{cal['totalContributions']} TARGETS · LAST 12 MONTHS", 12, C["dim"], MONO, 700, "end"))
+    b.append(t(40, 50, "CONTRIBUTIONS · LAST 12 MONTHS", 16, C["white"], MONO, 700))
+    b.append(t(W - 40, 50, f"{cal['totalContributions']} TOTAL", 12, C["dim"], MONO, 700, "end"))
     lv = ["#121a2b", "#0f5132", "#178a4c", "#26c062", C["green"]]
     mx = max([d["contributionCount"] for w in weeks for d in w["contributionDays"]] + [1])
     t0, t1 = 0.04, 0.92  # fraction of the loop spent sweeping
@@ -352,7 +350,6 @@ def strike(s):
              f'<path d="M-13 -13L13 13M13 -13L-13 13" stroke="{C["white"]}" stroke-width="3"/>'
              + prop(-13, -13) + prop(13, -13) + prop(-13, 13) + prop(13, 13) +
              f'<rect x="-6" y="-6" width="12" height="12" rx="2" fill="{C["amber"]}" stroke="#000"/></g></g>')
-    b.append(t(40, H - 30, "fig. 2  every green square is a day I shipped something; the drone takes it out", 12, C["dim"]))
     b.append(glass(W, H))
     write("strike.svg", doc(W, H, "".join(b), ("mono", "monob"),
                             title=f"Contribution graph game: a drone lasers {cal['totalContributions']} contributions"))
@@ -373,7 +370,7 @@ def tower_data():
 def tower():
     d = tower_data()
     W, H = 1000, 330
-    b = [bezel(W, H, "TOWER  ·  CLICK THE BUTTONS BELOW")]
+    b = [bezel(W, H, "TOWER")]
     # votes
     b.append(t(40, 54, "NEXT BUILD  ·  VOTE", 16, C["white"], MONO, 700))
     counts = collections.Counter(d["votes"].values())
@@ -637,17 +634,16 @@ def room(s):
 
 
 # ---------------------------------------------------------------- footer
-def footer():
+def footer(s):
     W, H = 1000, 96
     b = [bezel(W, H)]
-    b.append(t(40, 56, "ECAM MEMO", 13, C["cyan"], MONO, 700))
-    b.append(t(150, 57, "ENG 1+2 OFF  ·  PARK BRK SET  ·  LOG SAVED", 17, C["green"], MONO, 700))
-    b.append(t(W - 40, 57, f"{USER}:~$ exit 0", 14, C["dim"], MONO, 400, "end"))
+    b.append(t(40, 56, "Sujal Dharne  ·  Aerospace + Mechanical Engineering, University at Buffalo", 14, C["dim"], MONO))
+    b.append(t(W - 40, 56, f"updated {s['synced'].lower()}", 13, C["dim"], MONO, 400, "end"))
     b.append(glass(W, H))
-    write("footer.svg", doc(W, H, "".join(b), ("mono", "monob"), title="End of flight"))
+    write("footer.svg", doc(W, H, "".join(b), ("mono", "monob"), title="Sujal Dharne, University at Buffalo"))
 
 
 if __name__ == "__main__":
     s = stats()
-    pfd(s); room(s); neofetch(s); strips(); strike(s); tower(); footer()
+    pfd(s); room(s); neofetch(s); strips(); strike(s); tower(); footer(s)
     print(json.dumps({k: v for k, v in s.items() if k not in ("by_repo", "calendar")}))
