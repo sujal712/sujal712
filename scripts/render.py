@@ -611,6 +611,211 @@ def room(s):
                           title=f"Live pixel workshop: Buffalo weather {temp} {kind.lower()}, latest PRs on the monitor, a book per language, drone and 3D printer"))
 
 
+# ---------------------------------------------------------------- games (played through issue buttons)
+GAMES = ROOT / "data" / "games.json"
+GW, GH_ = 10, 6  # drone grid size
+
+
+def _new_map(seed):
+    """Random city block: buildings, a start and a landing pad that is always reachable."""
+    import random
+    rnd = random.Random(seed)
+    while True:
+        walls = {(rnd.randrange(GW), rnd.randrange(GH_)) for _ in range(13)}
+        start = (0, rnd.randrange(GH_))
+        pad = (GW - 1 - rnd.randrange(2), rnd.randrange(GH_))
+        walls -= {start, pad}
+        seen, todo = {start}, [start]
+        while todo:  # flood fill: make sure the pad can be reached
+            x, y = todo.pop()
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                n = (x + dx, y + dy)
+                if 0 <= n[0] < GW and 0 <= n[1] < GH_ and n not in walls and n not in seen:
+                    seen.add(n); todo.append(n)
+        if pad in seen and abs(pad[0] - start[0]) + abs(pad[1] - start[1]) >= 8:
+            return {"walls": sorted(walls), "pos": list(start), "pad": list(pad), "moves": 0, "crew": []}
+
+
+def games_data():
+    if GAMES.exists():
+        return json.loads(GAMES.read_text(encoding="utf-8"))
+    return {"drone": {"round": 1, "delivered": 0, "pilots": {}, "last": "", **_new_map(1)},
+            "ttt": {"board": [""] * 9, "humans": 0, "bot": 0, "draws": 0, "players": [], "last": ""}}
+
+
+def save_games(d):
+    GAMES.parent.mkdir(exist_ok=True)
+    GAMES.write_text(json.dumps(d, indent=1), encoding="utf-8", newline="\n")
+
+
+def drone_move(d, login, way):
+    g = d["drone"]
+    dx, dy = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}[way]
+    x, y = g["pos"][0] + dx, g["pos"][1] + dy
+    walls = {tuple(w) for w in g["walls"]}
+    if login not in g["crew"]:
+        g["crew"].append(login)
+    if not (0 <= x < GW and 0 <= y < GH_) or (x, y) in walls:
+        g["last"] = f"@{login} tried {way}, but it was blocked."
+        return (f"Bonk: there's a building {way} of the drone, so it held position." if (x, y) in walls
+                else f"The drone is already at the {way} edge of the map, so it held position.") + " Try another direction."
+    g["pos"], g["moves"] = [x, y], g["moves"] + 1
+    if [x, y] == g["pad"]:
+        g["delivered"] += 1
+        for p in g["crew"]:
+            g["pilots"][p] = g["pilots"].get(p, 0) + 1
+        msg = f"@{login} landed it! Delivery #{g['delivered']} in {g['moves']} moves. New map loaded."
+        g["round"] += 1
+        g.update(_new_map(g["round"]))
+        g["last"] = msg
+        return msg + " Everyone who moved the drone this round got a point."
+    g["last"] = f"@{login} moved {way}."
+    return f"Moved {way}. The drone is now at column {x+1}, row {y+1}."
+
+
+LINES = [(0, 1, 2), (3, 4, 5), (6, 7, 8), (0, 3, 6), (1, 4, 7), (2, 5, 8), (0, 4, 8), (2, 4, 6)]
+
+
+def _winner(b):
+    for a, c, e in LINES:
+        if b[a] and b[a] == b[c] == b[e]:
+            return b[a]
+    return "draw" if all(b) else ""
+
+
+def _bot(b):
+    """Autopilot: win if it can, block if it must, else centre, corners, edges. Beatable with a fork."""
+    for mark in ("O", "X"):
+        for line in LINES:
+            vals = [b[i] for i in line]
+            if vals.count(mark) == 2 and vals.count("") == 1:
+                return line[vals.index("")]
+    for i in (4, 0, 2, 6, 8, 1, 3, 5, 7):
+        if not b[i]:
+            return i
+
+
+def ttt_move(d, login, cell):
+    g = d["ttt"]
+    b = g["board"]
+    if b[cell]:
+        return f"Square {cell+1} is taken. Pick an empty one."
+    if login not in g["players"]:
+        g["players"].append(login)
+    b[cell] = "X"
+    res = _winner(b)
+    bi = None
+    if not res:
+        bi = _bot(b)
+        b[bi] = "O"
+        res = _winner(b)
+    if res:
+        key = {"X": "humans", "O": "bot", "draw": "draws"}[res]
+        g[key] += 1
+        g["last"] = {"X": f"@{login} beat the Autopilot!", "O": "Autopilot won that one.", "draw": "Draw."}[res]
+        g["final"] = b[:]
+        g["board"] = [""] * 9
+        return g["last"] + " New board is up."
+    g["last"] = f"@{login} took square {cell+1}; Autopilot answered."
+    return f"You took square {cell+1}. The Autopilot took square {bi+1}. Your move again."
+
+
+def drone_game():
+    d = games_data()["drone"]
+    W, H = 1000, 450
+    b = [bezel(W, H)]
+    b.append(heading(40, 54, "Drone delivery", 20))
+    b.append(t(40, 92, "Everyone flies the same drone. Land it on the pad.", 14, C["dim"], SANS))
+    cs, gx, gy = 50, 40, 118
+    for yy in range(GH_):
+        for xx in range(GW):
+            b.append(f'<rect x="{gx+xx*cs}" y="{gy+yy*cs}" width="{cs-3}" height="{cs-3}" rx="5" fill="{C["panel"]}"/>')
+    for wx_, wy_ in d["walls"]:
+        x, y = gx + wx_ * cs, gy + wy_ * cs
+        h = 18 + (wx_ * 7 + wy_ * 3) % 22
+        b.append(f'<rect x="{x+6}" y="{y+cs-6-h}" width="{cs-15}" height="{h}" fill="#2d3555"/>'
+                 f'<rect x="{x+12}" y="{y+cs-h}" width="5" height="5" fill="{C["amber"]}" opacity=".7"/>'
+                 f'<rect x="{x+24}" y="{y+cs-h+8}" width="5" height="5" fill="{C["amber"]}" opacity=".5"/>')
+    px, py = gx + d["pad"][0] * cs + (cs - 3) / 2, gy + d["pad"][1] * cs + (cs - 3) / 2
+    b.append(f'<circle cx="{px}" cy="{py}" r="18" fill="none" stroke="{C["green"]}" stroke-width="3"/>'
+             + t(px, py + 6, "H", 17, C["green"], SANS, 800, "middle"))
+    dx_, dy_ = gx + d["pos"][0] * cs + (cs - 3) / 2, gy + d["pos"][1] * cs + (cs - 3) / 2
+    prop = lambda ox, oy: (f'<circle cx="{ox}" cy="{oy}" r="7" fill="none" stroke="{C["dim"]}"/>'
+                           f'<path d="M{ox-6} {oy}H{ox+6}" stroke="{C["white"]}" stroke-width="2">'
+                           f'<animateTransform attributeName="transform" type="rotate" from="0 {ox} {oy}" to="360 {ox} {oy}" dur=".3s" repeatCount="indefinite"/></path>')
+    b.append(f'<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -3;0 0" dur="1.6s" repeatCount="indefinite"/>'
+             f'<path d="M{dx_-10} {dy_-10}L{dx_+10} {dy_+10}M{dx_+10} {dy_-10}L{dx_-10} {dy_+10}" stroke="{C["white"]}" stroke-width="3"/>'
+             + prop(dx_ - 10, dy_ - 10) + prop(dx_ + 10, dy_ - 10) + prop(dx_ - 10, dy_ + 10) + prop(dx_ + 10, dy_ + 10)
+             + f'<rect x="{dx_-6}" y="{dy_-6}" width="12" height="12" rx="2" fill="{C["red2"]}"/></g>')
+    # side panel
+    sx = 590
+    b.append(t(sx, 140, f"{d['delivered']}", 44, C["red2"], SANS, 800))
+    b.append(t(sx + 12 + len(str(d['delivered'])) * 30, 140, "deliveries", 15, C["dim"], SANS, 600))
+    b.append(t(sx, 172, f"Round {d['round']}  ·  {d['moves']} moves so far", 13, C["dim"], MONO, 700))
+    if d.get("last"):
+        b.append(t(sx, 204, d["last"][:46], 13, C["white"], SANS))
+    b.append(t(sx, 248, "TOP PILOTS", 11, C["dim"], MONO, 700, extra='letter-spacing="1.5"'))
+    top = sorted(d["pilots"].items(), key=lambda kv: -kv[1])[:5]
+    if not top:
+        b.append(t(sx, 274, "No deliveries yet.", 14, C["dim"], SANS))
+    for i, (p, n) in enumerate(top):
+        b.append(t(sx, 274 + i * 22, f"@{p[:22]}", 14, C["white"], MONO, 700))
+        b.append(t(W - 40, 274 + i * 22, n, 14, C["red2"], MONO, 700, "end"))
+    write("drone.svg", doc(W, H, "".join(b), ("mono", "sans"),
+                           title=f"Shared drone delivery game: {d['delivered']} deliveries so far"))
+
+
+def ttt_game():
+    g = games_data()["ttt"]
+    W, H = 1000, 330
+    b = [bezel(W, H)]
+    b.append(heading(40, 54, "Tic-tac-toe vs Autopilot", 20))
+    b.append(t(40, 92, "You are X. Click a square number below; the Autopilot answers right away.", 14, C["dim"], SANS))
+    board = g["board"]
+    cs, bx, by = 66, 40, 112
+    for i in range(9):
+        x, y = bx + (i % 3) * cs, by + (i // 3) * cs
+        b.append(f'<rect x="{x}" y="{y}" width="{cs-6}" height="{cs-6}" rx="8" fill="{C["panel"]}" stroke="{C["line"]}"/>')
+        m = board[i]
+        cx, cy = x + (cs - 6) / 2, y + (cs - 6) / 2
+        if m == "X":
+            b.append(f'<path d="M{cx-14} {cy-14}L{cx+14} {cy+14}M{cx+14} {cy-14}L{cx-14} {cy+14}" stroke="{C["white"]}" stroke-width="5" stroke-linecap="round"/>')
+        elif m == "O":
+            b.append(f'<circle cx="{cx}" cy="{cy}" r="15" fill="none" stroke="{C["red2"]}" stroke-width="5"/>')
+        else:
+            b.append(t(cx, cy + 7, i + 1, 20, C["dim"], MONO, 700, "middle", 'opacity=".5"'))
+    sx = 330
+    for i, (lab, key, col) in enumerate((("Humans", "humans", C["white"]), ("Autopilot", "bot", C["red2"]), ("Draws", "draws", C["dim"]))):
+        x = sx + i * 160
+        b.append(t(x, 160, g[key], 44, col, SANS, 800))
+        b.append(t(x, 184, lab.upper(), 11, C["dim"], MONO, 700, extra='letter-spacing="1.5"'))
+    if g.get("last"):
+        b.append(t(sx, 232, g["last"][:60], 14, C["white"], SANS))
+    b.append(t(sx, 262, f"{len(g['players'])} people have played", 12, C["dim"], MONO, 700))
+    write("ttt.svg", doc(W, H, "".join(b), ("mono", "sans"),
+                         title=f"Tic-tac-toe vs Autopilot: humans {g['humans']}, autopilot {g['bot']}, draws {g['draws']}"))
+
+
+def game_event(title, login):
+    """Apply one game issue. Only fixed keywords are accepted. Returns a reply, or None."""
+    import re
+    if not re.fullmatch(r"[A-Za-z0-9-]{1,39}", login or ""):
+        return None
+    tt = (title or "").strip().lower()
+    d = games_data()
+    reply = None
+    m = re.fullmatch(r"drone:\s*(up|down|left|right)", tt)
+    if m:
+        reply = drone_move(d, login, m.group(1))
+    m = re.fullmatch(r"ttt:\s*([1-9])", tt)
+    if m:
+        reply = ttt_move(d, login, int(m.group(1)) - 1)
+    if reply:
+        save_games(d)
+        drone_game(); ttt_game()
+    return reply
+
+
 # ---------------------------------------------------------------- footer
 def footer(s):
     W, H = 1000, 96
@@ -623,5 +828,5 @@ def footer(s):
 
 if __name__ == "__main__":
     s = stats()
-    header(s); room(s); neofetch(s); episodes(); strike(s); tower(); footer(s)
+    header(s); room(s); neofetch(s); episodes(); strike(s); tower(); drone_game(); ttt_game(); footer(s)
     print(json.dumps({k: v for k, v in s.items() if k not in ("by_repo", "calendar")}))
