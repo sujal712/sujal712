@@ -4,7 +4,7 @@ Colour logic follows avionics convention: green = active/normal, cyan = selected
 magenta = flight path, amber = caution, white = data. Font: B612 / B612 Mono (Airbus cockpit font, OFL),
 embedded as base64 so it renders inside GitHub's <img> sandbox.
 
-Outputs (repo root): pfd.svg, neofetch.svg, strips.svg, strike.svg, tower.svg, footer.svg
+Outputs (repo root): pfd.svg, room.svg, neofetch.svg, strips.svg, strike.svg, tower.svg, footer.svg
 Run by .github/workflows/render.yml every 6 h. Needs GITHUB_TOKEN for live stats.
 Edit facts HERE, never in the generated SVGs.
 """
@@ -434,6 +434,208 @@ def tower_event(title, login):
     return reply
 
 
+# ---------------------------------------------------------------- hangar cam (live pixel room)
+WX = "https://api.open-meteo.com/v1/forecast?latitude=42.886&longitude=-78.878&current=temperature_2m,weather_code,is_day&temperature_unit=fahrenheit&timezone=America%2FNew_York"
+
+
+def room_data():
+    """Live inputs for the room: Buffalo weather, latest PRs, languages. Each part falls back safely."""
+    out = {"wx": {"temp": None, "code": 0, "day": 1, "time": ""}, "prs": [], "langs": []}
+    try:
+        with urllib.request.urlopen(urllib.request.Request(WX, headers={"User-Agent": "profile-render"}), timeout=20) as r:
+            cur = json.load(r)["current"]
+        out["wx"] = {"temp": round(cur["temperature_2m"]), "code": cur["weather_code"], "day": cur["is_day"], "time": cur["time"]}
+    except Exception as e:  # noqa: BLE001 - weather is decoration, never fail the render
+        print("weather unavailable:", e)
+    try:
+        items = api("https://api.github.com/search/issues?per_page=6&sort=created&order=desc&q="
+                    + urllib.parse.quote(f"author:{USER} is:pr is:public"))["items"]
+        out["prs"] = [("✓" if i.get("pull_request", {}).get("merged_at") else "○",
+                       i["repository_url"].rsplit("/", 1)[1], i["title"]) for i in items]
+    except Exception as e:  # noqa: BLE001
+        print("prs unavailable:", e)
+    try:
+        q = """query($u:String!){ user(login:$u){ repositoriesContributedTo(first:100, contributionTypes:[COMMIT,PULL_REQUEST]){
+               nodes{ primaryLanguage{ name color } } } } }"""
+        nodes = api("https://api.github.com/graphql", {"query": q, "variables": {"u": USER}})["data"]["user"]["repositoriesContributedTo"]["nodes"]
+        cnt = collections.Counter((n["primaryLanguage"]["name"], n["primaryLanguage"]["color"] or "#888")
+                                  for n in nodes if n["primaryLanguage"])
+        out["langs"] = [k for k, _ in cnt.most_common(9)]
+    except Exception as e:  # noqa: BLE001
+        print("langs unavailable:", e)
+    return out
+
+
+def wx_kind(code):
+    if code in (0, 1):
+        return "CLEAR"
+    if code in (2, 3):
+        return "CLOUDY"
+    if code in (45, 48):
+        return "FOG"
+    if code in (71, 73, 75, 77, 85, 86):
+        return "SNOW"
+    if code >= 95:
+        return "STORM"
+    if code >= 51:
+        return "RAIN"
+    return "CLEAR"
+
+
+def room(s):
+    rd = room_data()
+    W, H = 1000, 440
+    b = [bezel(W, H, "HANGAR CAM 01  ·  LIVE")]
+    P = 'shape-rendering="crispEdges"'
+    # wall + floor
+    b.append(f'<g {P}><rect x="16" y="16" width="{W-32}" height="{H-32}" fill="#141b2e"/>')
+    for yy in range(40, 330, 36):
+        b.append(f'<rect x="16" y="{yy}" width="{W-32}" height="2" fill="#18203a"/>')
+    b.append(f'<rect x="16" y="330" width="{W-32}" height="94" fill="#232a38"/>'
+             f'<rect x="16" y="330" width="{W-32}" height="6" fill="#2f3849"/>')
+    for xx in range(16, W - 16, 64):
+        b.append(f'<rect x="{xx}" y="336" width="2" height="88" fill="#1c2230"/>')
+    # hazard floor marking
+    for k in range(0, 260, 20):
+        b.append(f'<rect x="{360+k}" y="404" width="10" height="8" fill="{C["amber"]}" opacity=".55"/>')
+    b.append('</g>')
+
+    # ---- window with live weather
+    wx = rd["wx"]
+    kind, day = wx_kind(wx["code"]), wx["day"]
+    wx0, wy0, ww, wh = 56, 70, 220, 170
+    sky = {"CLEAR": "#5fa8ff", "CLOUDY": "#8396b3", "FOG": "#a5afbf", "RAIN": "#56688a", "SNOW": "#9fb0c8", "STORM": "#3a4560"}[kind]
+    if not day:
+        sky = "#0b1430" if kind == "CLEAR" else "#1a2238"
+    b.append(f'<clipPath id="win"><rect x="{wx0}" y="{wy0}" width="{ww}" height="{wh}"/></clipPath>')
+    b.append(f'<g clip-path="url(#win)" {P}><rect x="{wx0}" y="{wy0}" width="{ww}" height="{wh}" fill="{sky}"/>')
+    if kind == "CLEAR":
+        if day:
+            b.append(f'<rect x="{wx0+150}" y="{wy0+26}" width="36" height="36" fill="#ffd34d"/>'
+                     f'<rect x="{wx0+144}" y="{wy0+32}" width="48" height="24" fill="#ffd34d"/>')
+        else:
+            b.append(f'<circle cx="{wx0+168}" cy="{wy0+42}" r="17" fill="#f2f0d8" shape-rendering="auto"/>'
+                     f'<circle cx="{wx0+178}" cy="{wy0+35}" r="15" fill="{sky}" shape-rendering="auto"/>')
+            for sx, sy in ((20, 30), (60, 18), (100, 50), (40, 80), (120, 22), (190, 90), (80, 100)):
+                b.append(f'<rect x="{wx0+sx}" y="{wy0+sy}" width="3" height="3" fill="#fff"><animate attributeName="opacity" '
+                         f'values="1;.2;1" dur="{2+sx%3}s" repeatCount="indefinite"/></rect>')
+    if kind in ("CLOUDY", "RAIN", "SNOW", "STORM", "FOG"):
+        for i, (cx, cy) in enumerate(((10, 30), (120, 55), (60, 12))):
+            cc = "#dfe6f0" if day else "#5a6680"
+            b.append(f'<g><animateTransform attributeName="transform" type="translate" values="0 0;{40-i*15} 0;0 0" '
+                     f'dur="{18+i*6}s" repeatCount="indefinite"/>'
+                     f'<rect x="{wx0+cx}" y="{wy0+cy+10}" width="70" height="16" fill="{cc}"/>'
+                     f'<rect x="{wx0+cx+14}" y="{wy0+cy}" width="36" height="12" fill="{cc}"/></g>')
+    if kind in ("RAIN", "STORM", "SNOW"):
+        for i in range(18):
+            px, delay = wx0 + 8 + (i * 37) % (ww - 10), (i * 0.37) % 1.6
+            if kind == "SNOW":
+                el = f'<rect x="{px}" y="{wy0}" width="4" height="4" fill="#fff">'
+                d = 3.2
+            else:
+                el = f'<rect x="{px}" y="{wy0}" width="2" height="10" fill="#9cc3ff">'
+                d = 0.9
+            b.append(el + f'<animateTransform attributeName="transform" type="translate" values="0 -10;0 {wh+10}" '
+                     f'dur="{d}s" begin="-{delay:.2f}s" repeatCount="indefinite"/></rect>')
+    if kind == "STORM":
+        b.append(f'<rect x="{wx0}" y="{wy0}" width="{ww}" height="{wh}" fill="#fff" opacity="0">'
+                 f'<animate attributeName="opacity" values="0;0;.7;0;.5;0;0" keyTimes="0;.8;.82;.84;.86;.88;1" dur="5s" repeatCount="indefinite"/></rect>')
+    if kind == "FOG":
+        b.append(f'<rect x="{wx0}" y="{wy0}" width="{ww}" height="{wh}" fill="#e5e9ef" opacity=".45"/>')
+    # skyline silhouette
+    for bx_, bh_ in ((0, 30), (26, 46), (58, 24), (84, 60), (110, 34), (140, 52), (172, 28), (196, 40)):
+        b.append(f'<rect x="{wx0+bx_}" y="{wy0+wh-bh_}" width="24" height="{bh_}" fill="#0d1322"/>')
+        if not day:
+            b.append(f'<rect x="{wx0+bx_+6}" y="{wy0+wh-bh_+8}" width="4" height="4" fill="{C["amber"]}" opacity=".8"/>')
+    b.append('</g>')
+    b.append(f'<g {P}><rect x="{wx0-8}" y="{wy0-8}" width="{ww+16}" height="{wh+16}" fill="none" stroke="#3a465e" stroke-width="8"/>'
+             f'<rect x="{wx0+ww/2-3}" y="{wy0}" width="6" height="{wh}" fill="#3a465e"/>'
+             f'<rect x="{wx0}" y="{wy0+wh/2-3}" width="{ww}" height="6" fill="#3a465e"/>'
+             f'<rect x="{wx0-14}" y="{wy0+wh+8}" width="{ww+28}" height="8" fill="#4a556d"/></g>')
+    temp = "--" if wx["temp"] is None else f"{wx['temp']}°F"
+    b.append(f'<rect x="{wx0}" y="{wy0+wh+26}" width="{ww}" height="26" fill="#000" stroke="{C["line"]}"/>')
+    b.append(t(wx0 + 10, wy0 + wh + 44, f"KBUF {temp} {kind}{'' if day else ' · NIGHT'}", 13, C["green"], MONO, 700))
+
+    # ---- poster
+    b.append(f'<g {P}><rect x="300" y="64" width="64" height="86" fill="#e9e4d2"/><rect x="300" y="64" width="64" height="18" fill="{C["magenta"]}"/></g>')
+    b.append(t(332, 77, "A3M", 11, "#fff", MONO, 700, "middle"))
+    b.append(t(332, 106, "'27", 20, "#111", MONO, 700, "middle"))
+    b.append(t(332, 128, "RELLIS", 9, "#111", MONO, 700, "middle"))
+    b.append(t(332, 142, "TX", 9, "#6b6553", MONO, 700, "middle"))
+
+    # ---- desk + monitor scrolling PRs
+    b.append(f'<g {P}><rect x="390" y="262" width="330" height="14" fill="#6b4a2b"/><rect x="390" y="276" width="330" height="6" fill="#4d3520"/>'
+             f'<rect x="404" y="282" width="12" height="52" fill="#4d3520"/><rect x="694" y="282" width="12" height="52" fill="#4d3520"/></g>')
+    mx0, my0, mw, mh = 420, 96, 280, 150
+    b.append(f'<g {P}><rect x="{mx0-10}" y="{my0-10}" width="{mw+20}" height="{mh+20}" fill="#2d3548"/>'
+             f'<rect x="{mx0+mw/2-14}" y="{my0+mh+10}" width="28" height="16" fill="#2d3548"/>'
+             f'<rect x="{mx0+mw/2-40}" y="{my0+mh+24}" width="80" height="6" fill="#2d3548"/></g>')
+    b.append(f'<clipPath id="scr"><rect x="{mx0}" y="{my0}" width="{mw}" height="{mh}"/></clipPath>'
+             f'<rect x="{mx0}" y="{my0}" width="{mw}" height="{mh}" fill="#000"/>')
+    lines = [f"$ gh pr list --author {USER}"] + [f"{m} {r[:14]}: {ti}" for m, r, ti in rd["prs"]]
+    lines = [ln if len(ln) <= 34 else ln[:33] + "…" for ln in lines] or ["$ waiting for traffic…"]
+    lh = 18
+    block = len(lines) * lh + 30
+    rows = "".join(t(mx0 + 10, my0 + 22 + i * lh + k * block, ln, 11.5,
+                     C["white"] if ln.startswith("$") else (C["green"] if ln.startswith("✓") else C["amber"]), MONO,
+                     700 if ln.startswith("$") else 400)
+                   for k in (0, 1) for i, ln in enumerate(lines))
+    b.append(f'<g clip-path="url(#scr)"><g><animateTransform attributeName="transform" type="translate" '
+             f'values="0 0;0 -{block}" dur="{max(8, len(lines)*2.2):.1f}s" repeatCount="indefinite"/>{rows}</g>'
+             f'<rect x="{mx0}" y="{my0}" width="{mw}" height="{mh}" fill="url(#scan)"/></g>')
+    b.append(f'<rect x="{mx0+mw-14}" y="{my0+mh+2}" width="6" height="4" fill="{C["green"]}" {P}/>')
+    # keyboard
+    b.append(f'<rect x="470" y="252" width="150" height="10" fill="#3a465e" {P}/>')
+
+    # ---- hovering drone above the desk
+    def prop(cx, cy):
+        return (f'<g transform="translate({cx},{cy})"><rect x="-12" y="-2" width="24" height="4" fill="#cfd6e3">'
+                f'<animateTransform attributeName="transform" type="scale" values="1 1;0.15 1;1 1" dur="0.12s" repeatCount="indefinite"/></rect></g>')
+    b.append(f'<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -10;0 0" dur="2.6s" repeatCount="indefinite"/>'
+             f'<g {P}><rect x="330" y="214" width="44" height="6" fill="#4a556d"/><rect x="342" y="206" width="20" height="16" fill="{C["amber"]}"/>'
+             f'<rect x="326" y="208" width="6" height="8" fill="#2d3548"/><rect x="372" y="208" width="6" height="8" fill="#2d3548"/>'
+             f'<rect x="348" y="210" width="4" height="4" fill="{C["green"]}"><animate attributeName="opacity" values="1;0;1" dur="1s" repeatCount="indefinite"/></rect></g>'
+             + prop(329, 205) + prop(375, 205) + '</g>')
+    b.append(f'<ellipse cx="352" cy="326" rx="24" ry="4" fill="#000" opacity=".35"><animate attributeName="rx" values="24;18;24" dur="2.6s" repeatCount="indefinite"/></ellipse>')
+
+    # ---- bookshelf: one book per language
+    sx0, sy0 = 752, 92
+    b.append(f'<g {P}><rect x="{sx0}" y="{sy0+70}" width="200" height="8" fill="#6b4a2b"/>'
+             f'<rect x="{sx0+8}" y="{sy0+78}" width="6" height="10" fill="#4d3520"/><rect x="{sx0+186}" y="{sy0+78}" width="6" height="10" fill="#4d3520"/>')
+    bx_ = sx0 + 8
+    for i, (name, color) in enumerate(rd["langs"]):
+        h_ = 46 + (i * 13) % 22
+        b.append(f'<rect x="{bx_}" y="{sy0+70-h_}" width="18" height="{h_}" fill="{color}"/>'
+                 f'<rect x="{bx_+3}" y="{sy0+76-h_}" width="12" height="3" fill="#000" opacity=".35"/>')
+        bx_ += 21
+    b.append('</g>')
+    langs = ", ".join(n for n, _ in rd["langs"][:5])
+    b.append(t(sx0 + 100, sy0 + 104, langs.upper() if langs else "", 9.5, C["dim"], MONO, 700, "middle"))
+
+    # ---- 3D printer printing
+    px0, py0 = 790, 214
+    b.append(f'<g {P}><rect x="{px0}" y="{py0}" width="120" height="116" fill="none" stroke="#e8633a" stroke-width="8"/>'
+             f'<rect x="{px0+10}" y="{py0+92}" width="100" height="8" fill="#3a465e"/>'
+             f'<rect x="{px0-6}" y="{py0+112}" width="132" height="10" fill="#2d3548"/>'
+             f'<rect x="{px0+10}" y="{py0+22}" width="100" height="5" fill="#7d8aa5"/></g>')
+    b.append(f'<rect x="{px0+40}" y="{py0+92}" width="40" height="0" fill="{C["cyan"]}" {P}>'
+             f'<animate attributeName="height" values="0;52;52;0" keyTimes="0;.85;.97;1" dur="16s" repeatCount="indefinite"/>'
+             f'<animate attributeName="y" values="{py0+92};{py0+40};{py0+40};{py0+92}" keyTimes="0;.85;.97;1" dur="16s" repeatCount="indefinite"/></rect>')
+    b.append(f'<g><animateTransform attributeName="transform" type="translate" values="0 0;30 0;0 0" dur="1.1s" repeatCount="indefinite"/>'
+             f'<rect x="{px0+36}" y="{py0+18}" width="18" height="16" fill="#cfd6e3" {P}/><rect x="{px0+43}" y="{py0+34}" width="4" height="6" fill="{C["amber"]}" {P}/></g>')
+
+    # ---- camera overlay
+    now = wx["time"].replace("T", " ") if wx["time"] else s["synced"]
+    b.append(f'<circle cx="44" cy="38" r="6" fill="{C["red"]}" class="blink"/>')
+    b.append(t(58, 43, "REC  HANGAR CAM 01", 13, C["white"], MONO, 700))
+    b.append(t(W - 40, 43, f"BUFFALO NY  {now}", 13, C["white"], MONO, 700, "end"))
+    for cx_, cy_, dx, dy in ((28, 54, 1, 1), (W - 28, 54, -1, 1), (28, H - 30, 1, -1), (W - 28, H - 30, -1, -1)):
+        b.append(f'<path d="M{cx_} {cy_+dy*18} V{cy_} H{cx_+dx*18}" fill="none" stroke="{C["white"]}" stroke-width="2" opacity=".6"/>')
+    b.append(glass(W, H))
+    write("room.svg", doc(W, H, "".join(b), ("mono", "monob"),
+                          title=f"Live pixel workshop: Buffalo weather {temp} {kind.lower()}, latest PRs on the monitor, a book per language, drone and 3D printer"))
+
+
 # ---------------------------------------------------------------- footer
 def footer():
     W, H = 1000, 96
@@ -447,5 +649,5 @@ def footer():
 
 if __name__ == "__main__":
     s = stats()
-    pfd(s); neofetch(s); strips(); strike(s); tower(); footer()
+    pfd(s); room(s); neofetch(s); strips(); strike(s); tower(); footer()
     print(json.dumps({k: v for k, v in s.items() if k not in ("by_repo", "calendar")}))

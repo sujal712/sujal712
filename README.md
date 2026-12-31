@@ -7,6 +7,8 @@
   <a href="https://www.acsu.buffalo.edu/~sujalsan/"><img src="https://img.shields.io/badge/NAV-~sujalsan-ff4fd8?style=flat-square&logo=googlechrome&logoColor=ff4fd8&labelColor=05080f" alt="Website" /></a>
 </p>
 
+<p align="center"><img src="./room.svg" width="100%" alt="Live pixel-art hangar cam: real Buffalo weather in the window, latest PRs scrolling on the monitor, one book per language, a hovering drone and a 3D printer at work" /></p>
+
 <p align="center"><img src="./neofetch.svg" width="100%" alt="neofetch: OS, host, degree, hardware, CAD, missions, upstream PRs" /></p>
 
 <p align="center"><img src="./strips.svg" width="100%" alt="Flight strips: A3M medical drone, A3M inspection drone, Crazyflie knot-tying swarm, AeroAqua fly+dive drone, DUSTR" /></p>
