@@ -616,7 +616,7 @@ def footer(s):
     W, H = 1000, 96
     b = [bezel(W, H)]
     b.append(t(40, 56, "Sujal Dharne  ·  Aerospace + Mechanical Engineering, University at Buffalo", 14, C["dim"], MONO))
-    b.append(t(W - 40, 56, f"updated {s['synced'].lower()}", 13, C["dim"], MONO, 400, "end"))
+    b.append(t(W - 40, 56, "updated " + dt.datetime.now(dt.timezone.utc).strftime("%d %b %Y").lstrip("0"), 13, C["dim"], MONO, 400, "end"))
     b.append(glass(W, H))
     write("footer.svg", doc(W, H, "".join(b), ("mono", "monob"), title="Sujal Dharne, University at Buffalo"))
 
