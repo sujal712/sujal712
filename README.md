@@ -4,6 +4,8 @@
 
 <p align="center"><a href="https://www.linkedin.com/in/sujal-dharne">LinkedIn</a> · <a href="https://www.acsu.buffalo.edu/~sujalsan/">Website</a></p>
 
+<p align="center">Open for contributions: <a href="https://github.com/sujal712/robot-builder-kit">robot-builder-kit</a>, agent skills, MCP server test reports and flight-controller parameters for drone and robot builders. <a href="https://github.com/sujal712/robot-builder-kit/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22">Good first issues</a></p>
+
 <p align="center"><img src="./room.svg" width="100%" alt="Pixel-art workshop: Buffalo weather in the window, latest PRs on the monitor, one book per language, a drone and a 3D printer" /></p>
 
 <p align="center"><sub>The window shows the weather in Buffalo right now. The monitor scrolls my latest pull requests, and the shelf has a book for each language I've contributed in.</sub></p>
